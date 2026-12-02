@@ -1,6 +1,9 @@
 extends ColorRect
 
 const Manor := preload("res://manor.gd")
+const City := preload("res://city.gd")
+var citizen := -1
+var offset := 0
 var village
 var page := "Council"
 var house := 0
@@ -37,7 +40,7 @@ func setup(host) -> void:
 	subhead.add_theme_color_override("font_color",Color("#514b38"))
 	var tabs:=HBoxContainer.new()
 	layout.add_child(tabs)
-	for name_ in ["Council","Families","Deeds","Chronicle"]:
+	for name_ in ["Council","Families","Deeds","Chronicle","Eastbank"]:
 		action(tabs,name_,open_page.bind(name_))
 	layout.add_child(HSeparator.new())
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -86,6 +89,7 @@ func draw_page() -> void:
 	var s: Dictionary=village.state
 	subhead.text="%s     •     Popularity %d / 100     •     Crown %dc     •     %d grain" % [Manor.date(s),s.manor.approval,s.treasury,s.grain]
 	match page:
+		"Eastbank": census(s.city)
 		"Council":
 			if Manor.available(s):
 				var i: int=s.manor.case
@@ -129,3 +133,40 @@ func ruling(index: int,choice: int) -> void:
 	if Manor.decide(village.state,index,choice):
 		village.refresh(village.state.manor.entries.back())
 	draw_page()
+
+func select_person(id: int) -> void:
+	citizen=id
+	draw_page()
+
+func turn_page(c: Dictionary,change: int) -> void:
+	offset=clampi(offset+change,0,maxi(0,c.living.size()-1))
+	draw_page()
+
+func census(c: Dictionary) -> void:
+	if citizen>=0 and citizen<c.people.size():
+		var p: Dictionary=c.people[citizen]
+		action(content,"Back to census",select_person.bind(-1))
+		line(content,p.name,26)
+		var years:=City.age(c,p) if p.alive else floori((p.died-p.born)/2.0)
+		line(content,"%d years · %s · Home %d · %dc saved" % [years,("Child" if p.job<0 else City.JOBS[p.job]) if p.alive else "Deceased",p.home+1,p.cash])
+		line(content,p.decision)
+		for relation in ["parents","children","spouse"]:
+			var relatives: Array=([p.spouse] if p.spouse>=0 else []) if relation=="spouse" else p[relation]
+			for id in relatives:
+				action(content,relation.capitalize()+" · "+c.people[id].name,select_person.bind(id))
+		return
+	line(content,"Eastbank · "+City.title(c),26)
+	line(content,"%d residents · %d children · %d of %d plots developed · %d births · %d deaths" % [c.living.size(),c.living.size()-int(c.jobs.reduce(func(a,b):return a+b,0)),24+c.built,City.LOTS,c.births,c.deaths])
+	line(content,"Every two village days mark one year of a resident’s life. Adults choose a trade at 18 and can buy their own home.",16)
+	var jobs:=PackedStringArray()
+	for i in City.JOBS.size(): jobs.append("%s %d" % [City.JOBS[i],c.jobs[i]])
+	line(content,"   ·   ".join(jobs),16)
+	var nav:=HBoxContainer.new()
+	content.add_child(nav)
+	action(nav,"Previous",turn_page.bind(c,-10)).disabled=offset==0
+	action(nav,"Next",turn_page.bind(c,10)).disabled=offset+10>=c.living.size()
+	for i in range(offset,mini(offset+10,c.living.size())):
+		var p: Dictionary=c.people[c.living[i]]
+		action(content,"%s · age %d · %s" % [p.name,City.age(c,p),"Child" if p.job<0 else City.JOBS[p.job]],select_person.bind(p.id))
+	line(content,"City chronicle",23)
+	for event in c.news: line(content,event,16)

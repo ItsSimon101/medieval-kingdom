@@ -1,0 +1,174 @@
+extends Node3D
+const City := preload("res://city.gd")
+const People := preload("res://villagers.gd")
+const EXCHANGE := Vector3(17.6,0,10)
+var h
+var homes := {}
+var shops: Array[Node3D]=[]
+var figures: Array[MultiMeshInstance3D]=[]
+var paths := {}
+var positions := {}
+var owners := {}
+var fair_tower: Node3D
+var last_rank := -1
+
+func setup(world) -> void:
+	h=world
+	var road=preload("res://countryside.gd").new(711)
+	# Paint lane strips in short segments so the terrain can climb under them.
+	for i in 14:
+		var z:= -30.0+i*5
+		road.lane([Vector2(17,z),Vector2(31,z),Vector2(45,z)],[.56,.60,.54])
+	for col in 7:
+		var x:=17.1+col*4.8
+		for row in 13:
+			var z:=-30.0+row*5
+			road.lane([Vector2(x,z),Vector2(x,z+5)],[.52,.52])
+	road.lane([Vector2(14.8,0),Vector2(17.5,0)],[.49,.62])
+	# Orchard trees and low garden fences break up the house rows.
+	for i in City.LOTS:
+		var lot:=City.plot(i)
+		for post in 4:
+			road.block(lot.x-.96+post*.64,.21,lot.z-1.6,.09,.46,.09,"#8d7759")
+		road.block(lot.x,.25,lot.z-1.6,2.1,.09,.08,"#9d8765")
+		if i%3==1:
+			var trunk:=lot+Vector3(1.48,0,-1.05)
+			road.beam(trunk,trunk+Vector3.UP*1.6,.13,.09,"#79614d")
+			for k in 5:
+				var tip:=trunk+Vector3(.32*cos(k*1.9),1.35+.14*k,.32*sin(k*1.9))
+				road.turned(tip,[Vector2(.29,-.32),Vector2(.63,.02),Vector2(.37,.40),Vector2(.06,.57)],7,["#899759","#738957","#99a467"][k%3])
+	h.attach(self,Vector3.ZERO,road.mesh())
+	for j in City.JOBS.size():
+		var at:=City.shop(j)+Vector3(0,0,1.65)
+		var shop_model=h.building(["barn","merchant","yard","forester","mill","merchant"][j],at)
+		shop_model.rotation.y=PI
+		shop_model.position.y=h.landscape.level(at.x,at.z)
+		shops.append(shop_model)
+		var label:=Label3D.new()
+		label.text=City.JOBS[j]
+		label.font_size=28
+		label.pixel_size=.009
+		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		shop_model.add_child(label)
+		label.position=Vector3(0,2.7,0)
+	var square=h.building("market",EXCHANGE+Vector3(-.2,0,-1.7))
+	square.position.y=h.landscape.level(square.position.x,square.position.z)
+	fair_tower=h.building("manor",Vector3(45,0,13))
+	fair_tower.position.y=h.landscape.level(45,13)
+	fair_tower.visible=false
+	for i in 7:
+		var art=People.new()
+		art.create(i%3)
+		for side in [-1,1]:
+			art.block(side*.11,.23,0,.13,.40,.14,"#554939")
+			art.block(side*.11,.066,.044,.14,.12,.23,"#5e4937")
+		var mm:=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=art.mesh()
+		var batch:=MultiMeshInstance3D.new()
+		batch.multimesh=mm
+		add_child(batch)
+		figures.append(batch)
+
+func sync(c: Dictionary) -> void:
+	owners.clear()
+	for i in homes: homes[i].visible=c.lots[i].built
+	for i in c.lots.size():
+		owners[i]=c.lots[i].owner
+		if c.lots[i].built and not homes.has(i):
+			var p:=City.plot(i)
+			var model=h.building(["merchant","forester","farm","merchant","forester","merchant","barn"][i%7],p)
+			model.position.y=h.landscape.level(p.x,p.z)
+			model.scale=Vector3.ONE*(.83+float(i%3)*.06)
+			homes[i]=model
+	if last_rank!=c.rank:
+		last_rank=c.rank
+		fair_tower.visible=c.rank>=2
+		fair_tower.scale=Vector3.ONE*(1.15 if c.rank==3 else .94)
+	var previous:=paths
+	paths={}
+	positions.clear()
+	var counts: Array=[0,0,0,0,0,0,0]
+	for id in c.living:
+		var person: Dictionary=c.people[id]
+		var j: int=person.job if person.job>=0 else 6
+		if previous.has(id) and previous[id][0]==j and previous[id][5]==person.home:
+			paths[id]=previous[id]
+			paths[id][1]=counts[j]
+			counts[j]+=1
+			continue
+		var house:=City.plot(person.home)
+		var door:=house+Vector3((id%3-1)*.24,0,1.32)
+		var street:=house.z+2.45
+		var lane:=house.x-2.4
+		var workplace:=City.shop(j) if j<6 else Vector3(17.3,0,-9.6)
+		workplace+=Vector3((id%5-2)*.24,0,(floori(id/5.0)%3-1)*.24)
+		var square:=EXCHANGE+Vector3((id%9-4)*.26,0,(floori(id/9.0)%5-2)*.21)
+		var wa:=Vector3(workplace.x,0,35 if j<6 else -10)
+		var da:=Vector3(door.x,0,street)
+		var corner:=Vector3(lane,0,street)
+		var to_work:=route([door,da,corner,Vector3(lane,0,wa.z),wa,workplace])
+		var to_square:=route([workplace,wa,Vector3(lane,0,wa.z),Vector3(lane,0,10),Vector3(square.x,0,10),square])
+		var back:=route([square,Vector3(square.x,0,10),Vector3(lane,0,10),corner,da,door])
+		paths[id]=[j,counts[j],to_work,to_square,back,person.home]
+		counts[j]+=1
+	for j in 7:
+		figures[j].multimesh.instance_count=counts[j]
+
+func route(points: Array) -> Curve3D:
+	var result:=Curve3D.new()
+	for p in points:
+		if result.point_count==0 or result.get_point_position(result.point_count-1).distance_to(p)>.01: result.add_point(p)
+	return result
+
+func animate(c: Dictionary,t: float) -> void:
+	for id in c.living:
+		var row: Array=paths[id]
+		var j: int=row[0]
+		var offset:=float(id%11)*.13
+		var path: Curve3D=row[2]
+		var progress:=clampf((t-.8-offset)/5.7,0,1)
+		if t>=12+offset:
+			path=row[3]
+			progress=clampf((t-12-offset)/3.7,0,1)
+		if t>=17+offset:
+			path=row[4]
+			progress=clampf((t-17-offset)/4.3,0,1)
+		var distance:=path.get_baked_length()*progress
+		var p:=path.sample_baked(distance)
+		var dir:=path.sample_baked(minf(distance+.04,path.get_baked_length()))-path.sample_baked(maxf(distance-.04,0))
+		var scale_factor:=1.0 if j<6 else clampf(.43+.024*City.age(c,c.people[id]),.43,.84)
+		var angle:float=atan2(dir.x,dir.z) if dir.length_squared()>.00001 else id*.68
+		p.y=h.landscape.level(p.x,p.z)+.06
+		if progress>0 and progress<1: p.y+=absf(sin(t*6+id))*.034
+		var basis:=Basis(Vector3.UP,angle).scaled(Vector3.ONE*scale_factor)
+		figures[j].multimesh.set_instance_transform(row[1],Transform3D(basis,p))
+		positions[id]=p
+
+func pick(origin: Vector3,ray: Vector3,nearer: float) -> int:
+	var found:=-1
+	for id in positions:
+		var p: Vector3=positions[id]
+		var hit=AABB(p-Vector3(.32,0,.32),Vector3(.64,1.32,.64)).intersects_ray(origin,ray)
+		if hit!=null and origin.distance_to(hit)<nearer:
+			nearer=origin.distance_to(hit)
+			found=id
+	for i in homes:
+		if not homes[i].visible or owners[i]<0:continue
+		var d:float=h.hit_distance(homes[i],origin,ray)
+		if d<nearer:
+			nearer=d
+			found=owners[i]
+	return found
+
+func near_house(p: Vector3) -> bool:
+	if p.x<16.5:return false
+	var col:=roundi((p.x-19.5)/4.8)
+	var row:=roundi((p.z+2.45)/5.0)+6
+	if col>=0 and col<6 and row>=0 and row<13 and homes.has(row*6+col) and homes[row*6+col].visible:
+		var q:=City.plot(row*6+col)
+		if absf(p.x-q.x)<1.50 and absf(p.z-q.z)<1.15:return true
+	for shop in shops:
+		if absf(p.x-shop.position.x)<1.48 and absf(p.z-shop.position.z)<1.18:return true
+	if fair_tower.visible and absf(p.x-45)<1.9 and absf(p.z-13)<1.5:return true
+	return absf(p.x-17.4)<1.43 and absf(p.z-8.3)<.8

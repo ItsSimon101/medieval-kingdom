@@ -1,5 +1,7 @@
 extends Node3D
 
+var east := preload("res://eastbank.gd").new()
+signal citizen_clicked(id: int)
 signal deed_clicked
 const Manor := preload("res://manor.gd")
 const EstateArt := preload("res://estate_art.gd")
@@ -204,10 +206,12 @@ func _ready() -> void:
 	add_child(evening)
 	var fabric := attach(reed_market,Vector3.ZERO,Architecture.new().create("awning"))
 	evening.install(self,env,sun,fabric)
+	add_child(east)
+	east.setup(self)
 	aim()
 
 func aim() -> void:
-	camera.position = focus + Vector3(sin(yaw)*24,17,cos(yaw)*24)
+	camera.position = focus + Vector3(sin(yaw)*24,17,cos(yaw)*24)*maxf(1,camera.size/30)
 	camera.look_at(focus)
 
 func update_village(index: int, state: Dictionary, project: String, inspected: String) -> void:
@@ -247,12 +251,12 @@ func handle(event: InputEvent) -> void:
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 			var offset: Vector3 = camera.global_basis.x*event.relative.x + Vector3(sin(yaw),0,cos(yaw))*event.relative.y
 			focus -= offset*camera.size/450
-			focus = focus.clamp(Vector3(-12,0,-9),Vector3(12,0,9))
+			focus = focus.clamp(Vector3(-14,0,-35),Vector3(47,0,39))
 		aim()
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
-			MOUSE_BUTTON_WHEEL_UP: camera.size = maxf(8,camera.size-1.6)
-			MOUSE_BUTTON_WHEEL_DOWN: camera.size = minf(32,camera.size+1.6)
+			MOUSE_BUTTON_WHEEL_UP: camera.size = maxf(8,camera.size-1.6); aim()
+			MOUSE_BUTTON_WHEEL_DOWN: camera.size = minf(72,camera.size+1.6); aim()
 			MOUSE_BUTTON_LEFT: pick(event.position)
 
 func hit_distance(model: Node3D, origin: Vector3, ray: Vector3) -> float:
@@ -302,6 +306,10 @@ func pick(point: Vector2) -> void:
 			elif building in mills: property = "Mill"
 			elif building in yards: property = "Timber yard"
 			else: property = "Granary"
+	var citizen := east.pick(origin,ray,nearest)
+	if citizen >= 0:
+		citizen_clicked.emit(citizen)
+		return
 	for estate in deeds:
 		if hit_distance(estate,origin,ray)<nearest:
 			deed_clicked.emit()

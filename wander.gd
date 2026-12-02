@@ -32,7 +32,9 @@ func look(delta: Vector2) -> void:
 	pitch = clampf(pitch-delta.y*.0022,-.92,.94)
 
 func passable(h,p: Vector3,walls: Array[Rect2]) -> bool:
-	if absf(p.x)>17 or p.z < -8.0 or p.z>10.2: return false
+	if p.x < -17 or p.x > 47 or p.z < -35 or p.z > 39: return false
+	if p.x < 16 and (p.z < -8 or p.z > 10.2): return false
+	if h.east.near_house(p): return false
 	var channel := absf(p.x-h.landscape.river(p.z))
 	if channel<1.88 and absf(p.z)>.43: return false
 	for wall in walls:

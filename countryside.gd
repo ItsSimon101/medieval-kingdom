@@ -6,7 +6,7 @@ func river(z: float) -> float:
 func level(x: float,z: float) -> float:
 	var mound := .55*exp(-.095*((x+3.2)*(x+3.2)+(z+5)*(z+5)))
 	var rim := smoothstep(10,21,maxf(absf(x),absf(z)))
-	return -.075+mound+rim*(.7+1.3*sin(x*.16)*cos(z*.2))
+	return lerpf(-.075+mound+rim*(.7+1.3*sin(x*.16)*cos(z*.2)),0,smoothstep(14,17,x))
 
 func grass(x: float,z: float) -> Vector3:
 	return Vector3(x,level(x,z),z)
@@ -34,6 +34,7 @@ func lane(points: Array, widths: Array) -> void:
 			tri(pos,pos+Vector3(.09,.006,.02),pos+Vector3(.03,0,.048))
 
 func tree(x: float,z: float,h: float, tone: String) -> void:
+	if x>16 and x<47 and z>-35 and z<39: return
 	var p := grass(x,z)
 	var tilt := rng.randf_range(-.25,.25)
 	beam(p,p+Vector3(tilt,h*.74,0),h*.09,h*.09,"#715747")
@@ -73,6 +74,7 @@ func section(z: float) -> PackedVector3Array:
 	for j in 16:
 		var x := lerpf(center+1.96,50,j/15.0)
 		pts.append(grass(x,z))
+	pts.append(grass(185,z))
 	return pts
 
 func fence(a: Vector3,b: Vector3,count: int) -> void:
@@ -135,10 +137,12 @@ func village_details() -> void:
 			tri(p,p+Vector3(.04,h,0),p+Vector3(.06,0,.03))
 			turned(p+Vector3(.04,h,0),[Vector2(.023,0),Vector2(.07,.025),Vector2(.03,.05)],5,["#d7c88c","#b88276","#c8bb96"][i%3])
 func create() -> ArrayMesh:
-	var prev := section(-46)
-	for i in range(1,94):
-		var z := -46.0+i
+	var prev := section(-150)
+	for i in range(1,301):
+		var z := -150.0+i
 		var next := section(z)
+		tint("#96a475",.02)
+		quad(grass(-180,z-1),grass(-180,z),next[0],prev[0])
 		for j in range(prev.size()-1):
 			var col := "#96a475"
 			if j in [27,31]: col = "#b4ac85"
@@ -193,6 +197,10 @@ func create() -> ArrayMesh:
 		var xx := cos(az)*distance
 		var zz := sin(az)*distance
 		if absf(xx-river(zz))>2.9: tree(xx,zz,rng.randf_range(2.9,6.6),"#798968")
+	for i in 35:
+		var z:=rng.randf_range(-50,49)
+		var x:=rng.randf_range(48,63)
+		tree(x,z,rng.randf_range(3.0,6.0),["#7b895b","#859761","#647d5c"][i%3])
 	for i in 2100:
 		var x := rng.randf_range(-14,17)
 		var z := rng.randf_range(-9,11)

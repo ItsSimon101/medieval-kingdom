@@ -10,6 +10,14 @@ Open project.godot in Godot 4.7.2 and press F5. A fresh village opens on the lan
 
 Oren Alder harvests the field, puts 30% of its grain into crown stores, reserves 10% at home and carries the rest to market. Visiting merchants pay one copper per grain on delivery, with 30% of that payment going to the crown. Ada Moss cuts six timber per day and earns two copper per timber on delivery. Edith Reed runs the stall, holds the goods for the merchants, then earns one copper per ten units (rounded up) when the order ships. Thirty copper make a silver and thirty silver a gold.
 
+## Eastbank
+
+Press **B** in either view to visit Eastbank. Press **C** for the census, or click a resident or owned home from above. Read a resident’s trade decision, savings and family record. The city chronicle records births, purchases and deaths.
+
+Eastbank starts with 72 people in 24 homes. Each two village days count as a year of life. At 18, residents choose among six trades according to shortages, the number already working and their aptitude. They can change trades when demand shifts. Bread consumes grain and smiths use timber. Households shop at the exchange and sell surplus to visiting merchants.
+
+Adults can live with relatives, start families, or buy land near home and work. A new house needs timber, stone, 30 copper and a 4-copper tax. The district has 78 plots. At 26, 36 and 52 developed plots, it gains market town, borough and city status, unlocking larger export orders. A civic hall opens at borough status. Children can inherit a deed or savings when a parent dies. These rules govern Eastbank alongside the original manor households.
+
 ## The Manor Roll
 
 Press **R** from the lane or governance view to open the manor roll. Time stops while you read. Close it to return to governing, or press Tab afterward to keep walking.

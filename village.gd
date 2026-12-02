@@ -1,5 +1,7 @@
 extends Node2D
 
+const City := preload("res://city.gd")
+var census_day := -1
 const Manor := preload("res://manor.gd")
 var book := preload("res://manor_book.gd").new()
 var roll_button: Button
@@ -85,6 +87,8 @@ func button(words: String, x: int, y: int, width: int, action: Callable) -> Butt
 
 func _ready() -> void:
 	Manor.ensure(state)
+	City.ensure(state)
+	census_day = -1
 	heading.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
 	paper(Vector2(15,100),Vector2(874,543),Color("#a69573"))
 	paper(Vector2(895,94),Vector2(350,555),Color("#e9ddc0"))
@@ -102,10 +106,11 @@ func _ready() -> void:
 	frame.size = Vector2(view.size)
 	add_child(frame)
 	frame.gui_input.connect(hamlet.handle)
+	hamlet.citizen_clicked.connect(inspect_citizen)
 	hamlet.household_clicked.connect(inspect)
 	hamlet.plot_clicked.connect(place_project)
 	hamlet.property_clicked.connect(inspect_property)
-	label_at(self,"Wheel  zoom     •     Right drag  orbit     •     Middle drag  pan", Vector2(23,645),690,15)
+	label_at(self,"Wheel  zoom    •    Right drag  orbit    •    Middle drag  pan    •    B  Eastbank    •    C  census", Vector2(23,645),860,15)
 	label_at(self, "Alderford", Vector2(26, 10), 320, 38)
 	stats = label_at(self, "", Vector2(26, 63), 800, 18)
 	label_at(self, "Household register", Vector2(905, 97), 345, 25)
@@ -154,7 +159,7 @@ func toggle_view() -> void:
 		frame.position = Vector2.ZERO
 		view.size = Vector2i(1260,730)
 		frame.size = Vector2(view.size)
-		guide.text = "WASD  walk    •    Click to look around    •    ← →  turn    •    Tab / Esc  govern    •    R  manor roll    •    M  sound"
+		guide.text = "WASD  walk    •    Click to look around    •    ← →  turn    •    Tab / Esc  govern    •    B  Eastbank    •    C  census    •    R  manor roll    •    M  sound"
 		guide_left = 9
 	else:
 		hamlet.wander.leave(hamlet)
@@ -162,6 +167,11 @@ func toggle_view() -> void:
 		view.size = Vector2i(870,537)
 		frame.size = Vector2(view.size)
 	guide.visible = entering
+
+func inspect_citizen(id: int) -> void:
+	book.offset = 0
+	book.citizen = id
+	show_roll("Eastbank")
 
 func show_roll(which: String) -> void:
 	if hamlet.wander.active: toggle_view()
@@ -172,11 +182,24 @@ func _input(event: InputEvent) -> void:
 	if not is_instance_valid(guide): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if book.visible:
-			if event.keycode in [KEY_ESCAPE,KEY_R,KEY_TAB]:
+			if event.keycode in [KEY_ESCAPE,KEY_R,KEY_TAB,KEY_C]:
 				book.close()
 				get_viewport().set_input_as_handled()
 			return
-		if event.keycode == KEY_R:
+		if event.keycode == KEY_B:
+			if hamlet.wander.active:
+				hamlet.wander.position = Vector3(17.2,0,1.3)
+				hamlet.wander.heading = -1.35
+				hamlet.wander.update_camera(hamlet)
+			else:
+				hamlet.focus = Vector3(30,0,0)
+				hamlet.camera.size = 46
+				hamlet.aim()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_C:
+			inspect_citizen(-1)
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_R:
 			show_roll("Council")
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_TAB or (event.keycode == KEY_ESCAPE and hamlet.wander.active):
@@ -285,18 +308,26 @@ func tick(seconds: float) -> void:
 		process_interval(before,24)
 		state.day += 1
 		Manor.dawn(state)
+		City.dawn(state)
 		after -= 24
 		before = 0
 	process_interval(before,after)
 	state.time = after
 	if floori(before*35) != floori(after*35) or after < seconds:
 		refresh()
-	show_workers()
+	else:
+		show_workers()
 
 func show_workers() -> void:
+	if census_day != state.day:
+		hamlet.east.sync(state.city)
+		census_day = state.day
+	hamlet.east.animate(state.city,state.time)
 	hamlet.show_routines(state.time,state.cargo,state.wood,state.stock_grain,state.stock_wood,state.granary if state.storing else -1,state.yard if state.yard_trip else -1)
 
 func process_interval(before: float, after: float) -> void:
+	if before < 12 and after >= 12: City.work(state.city)
+	if before < 20 and after >= 20: City.market_close(state)
 	if before < 4 and after >= 4:
 		Manor.harvest(state)
 		if state.commission:
@@ -428,6 +459,8 @@ func load_game() -> void:
 	state = INITIAL.duplicate()
 	state.merge(saved,true)
 	Manor.ensure(state)
+	City.ensure(state)
+	census_day = -1
 	project = ""
 	property_name = ""
 	if state.barn and state.barn_record == "": state.barn_record = "Paid 84c under the original barn contract."

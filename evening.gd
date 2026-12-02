@@ -31,7 +31,7 @@ func install(h, env: Environment, light: DirectionalLight3D, cloth: Node3D) -> v
 	# A curved sheet follows the actual watercourse between its two sloping banks.
 	var strip := SurfaceTool.new()
 	strip.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for z in range(-46,47):
+	for z in range(-150,150):
 		var a := Vector3(h.landscape.river(z)-1.44,-.375,z)
 		var b := Vector3(h.landscape.river(z)+1.4,-.375,z)
 		var c := Vector3(h.landscape.river(z+1)+1.4,-.375,z+1)
