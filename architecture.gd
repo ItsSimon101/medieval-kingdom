@@ -86,19 +86,6 @@ func chimney(x: float,z: float,h: float) -> void:
 
 func create(kind: String) -> ArrayMesh:
 	match kind:
-		"farm":
-			shell(3.0,1.85,1.32,1.12,"#e0c697")
-			roof(0,0,1.78,1.23,1.40,1.18,"#b08a4d",true)
-			chimney(-.83,-.24,2.52)
-			doorway(-.48,.945,.64,1.15)
-			window(.78,.89,.95,.53,.56)
-			roof(-.49,1.07,.53,.37,1.29,.21,"#a27a45",true)
-			for j in 9:
-				var p := Vector3(.35+j*.115,.13,1.14)
-				turned(p,[Vector2(.05,0),Vector2(.1,.18),Vector2(.04,.31)],6,"#77875b")
-				turned(p+Vector3.UP*.29,[Vector2(.025,0),Vector2(.075,.035),Vector2(.03,.074)],6,"#b86e66")
-			roof(-1.72,.05,.51,.86,.86,.38,"#9c7850",true)
-			for i in 5: block(-1.77,.12+i*.13,0,.62,.12,1.1,WOOD)
 		"merchant":
 			shell(2.15,1.8,1.9,.95,"#e4c9a6")
 			roof(0,0,1.32,1.14,1.91,1.04,"#995f4e")
@@ -164,8 +151,6 @@ func create(kind: String) -> ArrayMesh:
 			doorway(0,.98,.58,1.13)
 			window(.18,1.68,.74,.3,.34)
 		"market":
-			for x in [-1.23,1.23]:
-				for z in [-.64,.64]: block(x,.98,z,.09,1.96,.09,OAK)
 			for i in 9:
 				var x := -1.42+i*.315
 				var cloth := "#b66554" if i%2==0 else "#ecd7a8"
@@ -178,11 +163,9 @@ func create(kind: String) -> ArrayMesh:
 					quad(Vector3(x,a,z),Vector3(x,b,zz),Vector3(x+.315,b,zz),Vector3(x+.315,a,z))
 				tint(cloth)
 				tri(Vector3(x,2,1),Vector3(x+.16,1.78,1.03),Vector3(x+.315,2,1))
-			block(0,.66,0,2.7,.15,1.35,WOOD)
 			beam(Vector3(-1.24,1.91,.54),Vector3(-1.86,1.91,.54),.075,.075,OAK)
 			block(-1.68,1.55,.54,.37,.45,.08,"#7f6343")
 			block(-1.68,1.55,.595,.17,.24,.02,"#d4b77a")
-			for i in 15: block(-1.27+i*.181,.33,.62,.166,.63,.08,"#a57d50")
 			for i in 24:
 				turned(Vector3(-1.11+(i%8)*.29,.74,-.31+floori(i/8.0)*.27),[Vector2(.08,0),Vector2(.145,.09),Vector2(.065,.19)],7,["#bd7648","#a0a15b","#d5a951"][i%3])
 	return mesh()

@@ -6,6 +6,10 @@ Click a moving worker, cottage or family name to see that household’s current 
 
 Oren Alder harvests the field, puts 30% of its grain into crown stores, reserves 10% at home and carries the rest to market. Visiting merchants pay one copper per grain on delivery, with 30% of that payment going to the crown. Ada Moss cuts six timber per day and earns two copper per timber on delivery. Edith Reed runs the stall, holds the goods for the merchants, then earns one copper per ten units (rounded up) when the order ships. Thirty copper make a silver and thirty silver a gold.
 
+## MegaKit trial
+
+The red-tiled Alder farmhouse and Reed market use modular models from Quaternius’ Medieval Village MegaKit (Standard, CC0). Open AlderFarmhouse.tscn or ReedMarket.tscn in assets/megakit to rearrange individual walls, windows, roof sections or crates. The market keeps the village’s striped awning and produce. Select either building to inspect its household.
+
 ## Village art
 
 ![Alderford with the completed public works](art/alderford.jpg)

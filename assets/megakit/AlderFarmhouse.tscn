@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/megakit/Wall_Plaster_Window_Wide_Flat.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Wall_Plaster_WoodGrid.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Window_Wide_Flat1.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Wall_Plaster_Door_Round.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/megakit/DoorFrame_Round_WoodDark.glb" id="5"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Door_2_Round.glb" id="6"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Roof_Front_Brick4.glb" id="7"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Roof_RoundTiles_4x6.glb" id="8"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Prop_Chimney.glb" id="9"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Prop_Crate.glb" id="10"]
+
+[node name="AlderFarmhouse" type="Node3D"]
+
+[node name="Modules" type="Node3D" parent="."]
+scale = Vector3(0.43,0.43,0.43)
+
+[node name="Wall_Plaster_Window_Wide_Flat_0" parent="Modules" instance=ExtResource("1")]
+position = Vector3(-2,0,2)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_WoodGrid_1" parent="Modules" instance=ExtResource("2")]
+position = Vector3(-2,0,-2)
+rotation = Vector3(0,3.14159265,0)
+scale = Vector3(1,1,1)
+
+[node name="Window_Wide_Flat1_2" parent="Modules" instance=ExtResource("3")]
+position = Vector3(-2,0,2.01)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_Door_Round_3" parent="Modules" instance=ExtResource("4")]
+position = Vector3(0,0,2)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_WoodGrid_4" parent="Modules" instance=ExtResource("2")]
+position = Vector3(0,0,-2)
+rotation = Vector3(0,3.14159265,0)
+scale = Vector3(1,1,1)
+
+[node name="DoorFrame_Round_WoodDark_5" parent="Modules" instance=ExtResource("5")]
+position = Vector3(0,0,2.01)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1,1,1)
+
+[node name="Door_2_Round_6" parent="Modules" instance=ExtResource("6")]
+position = Vector3(-0.52,0,2.025)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_Window_Wide_Flat_7" parent="Modules" instance=ExtResource("1")]
+position = Vector3(2,0,2)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_WoodGrid_8" parent="Modules" instance=ExtResource("2")]
+position = Vector3(2,0,-2)
+rotation = Vector3(0,3.14159265,0)
+scale = Vector3(1,1,1)
+
+[node name="Window_Wide_Flat1_9" parent="Modules" instance=ExtResource("3")]
+position = Vector3(2,0,2.01)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_WoodGrid_10" parent="Modules" instance=ExtResource("2")]
+position = Vector3(-3,0,-1)
+rotation = Vector3(0,-1.57079633,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_WoodGrid_11" parent="Modules" instance=ExtResource("2")]
+position = Vector3(-3,0,1)
+rotation = Vector3(0,-1.57079633,0)
+scale = Vector3(1,1,1)
+
+[node name="Roof_Front_Brick4_12" parent="Modules" instance=ExtResource("7")]
+position = Vector3(-3,3,0)
+rotation = Vector3(0,-1.57079633,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_WoodGrid_13" parent="Modules" instance=ExtResource("2")]
+position = Vector3(3,0,-1)
+rotation = Vector3(0,1.57079633,0)
+scale = Vector3(1,1,1)
+
+[node name="Wall_Plaster_WoodGrid_14" parent="Modules" instance=ExtResource("2")]
+position = Vector3(3,0,1)
+rotation = Vector3(0,1.57079633,0)
+scale = Vector3(1,1,1)
+
+[node name="Roof_Front_Brick4_15" parent="Modules" instance=ExtResource("7")]
+position = Vector3(3,3,0)
+rotation = Vector3(0,1.57079633,0)
+scale = Vector3(1,1,1)
+
+[node name="Roof_RoundTiles_4x6_16" parent="Modules" instance=ExtResource("8")]
+position = Vector3(0,3,0)
+rotation = Vector3(0,1.57079633,0)
+scale = Vector3(1,1,1)
+
+[node name="Prop_Chimney_17" parent="Modules" instance=ExtResource("9")]
+position = Vector3(-1.6,3.8,-0.4)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(0.82,0.9,0.82)
+
+[node name="Prop_Crate_18" parent="Modules" instance=ExtResource("10")]
+position = Vector3(2.62,0,2.42)
+rotation = Vector3(0,0.24434610,0)
+scale = Vector3(0.77,0.7,0.68)

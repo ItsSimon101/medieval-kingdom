@@ -71,7 +71,8 @@ const Architecture := preload("res://architecture.gd")
 const Landscape := preload("res://countryside.gd")
 const Villagers := preload("res://villagers.gd")
 var library := {}
-var homes: Array[MeshInstance3D] = []
+var homes: Array[Node3D] = []
+var reed_market: Node3D
 var pick_faces := {}
 var landscape := Landscape.new(128)
 var route_cache := {}
@@ -84,10 +85,18 @@ func attach(parent: Node3D, at: Vector3, mesh: Mesh) -> MeshInstance3D:
 	piece.position = at
 	return piece
 
-func building(kind: String, at: Vector3) -> MeshInstance3D:
+func building(kind: String, at: Vector3) -> Node3D:
+	if kind == "farm":
+		var root := preload("res://assets/megakit/AlderFarmhouse.tscn").instantiate()
+		add_child(root)
+		root.position = at
+		return root
 	if not library.has(kind):
 		library[kind] = Architecture.new().create(kind)
-	return attach(self,at,library[kind])
+	var result := attach(self,at,library[kind])
+	if kind == "market":
+		result.add_child(preload("res://assets/megakit/ReedMarket.tscn").instantiate())
+	return result
 
 func _ready() -> void:
 	var env := Environment.new()
@@ -132,7 +141,7 @@ func _ready() -> void:
 		windmill.append(rotor)
 		mills.append(mill)
 		sites.append(cone(self,PLOTS[i]+Vector3.UP*.1,1.25,1.25,.18,"#ffe083"))
-	building("market",MARKET-Vector3(0,0,.8))
+	reed_market = building("market",MARKET-Vector3(0,0,.8))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 1.74
 	ring.outer_radius = 1.83
@@ -198,7 +207,12 @@ func handle(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: camera.size = minf(32,camera.size+1.6)
 			MOUSE_BUTTON_LEFT: pick(event.position)
 
-func hit_distance(model: MeshInstance3D, origin: Vector3, ray: Vector3) -> float:
+func hit_distance(model: Node3D, origin: Vector3, ray: Vector3) -> float:
+	if not model is MeshInstance3D:
+		var nearest := INF
+		for child in model.find_children("*","MeshInstance3D",true,false):
+			if child.mesh: nearest = minf(nearest,hit_distance(child,origin,ray))
+		return nearest
 	var local_origin := model.to_local(origin)
 	var local_ray := model.global_basis.inverse()*ray
 	if model.mesh.get_aabb().intersects_ray(local_origin,local_ray) == null: return INF
@@ -226,6 +240,10 @@ func pick(point: Vector2) -> void:
 		if hit != null and origin.distance_to(hit) < nearest:
 			nearest = origin.distance_to(hit)
 			index = i
+	var market_distance := hit_distance(reed_market,origin,ray)
+	if market_distance < nearest:
+		nearest = market_distance
+		index = 1
 	var property := ""
 	for building in [barn] + mills + granaries + yards:
 		if not building.visible: continue

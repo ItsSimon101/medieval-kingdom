@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/megakit/Wall_Arch.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Floor_WoodDark.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/megakit/Prop_Crate.glb" id="3"]
+
+[node name="ReedMarket" type="Node3D"]
+
+[node name="Modules" type="Node3D" parent="."]
+scale = Vector3(0.55,0.55,0.55)
+
+[node name="Wall_Arch_0" parent="Modules" instance=ExtResource("1")]
+position = Vector3(-2.35,0,0)
+rotation = Vector3(0,-1.57079633,0)
+scale = Vector3(1.1,1.22,1)
+
+[node name="Wall_Arch_1" parent="Modules" instance=ExtResource("1")]
+position = Vector3(2.35,0,0)
+rotation = Vector3(0,1.57079633,0)
+scale = Vector3(1.1,1.22,1)
+
+[node name="Wall_Arch_2" parent="Modules" instance=ExtResource("1")]
+position = Vector3(-1.17,0,-1.05)
+rotation = Vector3(0,3.14159265,0)
+scale = Vector3(1.18,1.27,1)
+
+[node name="Floor_WoodDark_3" parent="Modules" instance=ExtResource("2")]
+position = Vector3(-1.17,1.19,0)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1.17,1,0.97)
+
+[node name="Wall_Arch_4" parent="Modules" instance=ExtResource("1")]
+position = Vector3(1.17,0,-1.05)
+rotation = Vector3(0,3.14159265,0)
+scale = Vector3(1.18,1.27,1)
+
+[node name="Floor_WoodDark_5" parent="Modules" instance=ExtResource("2")]
+position = Vector3(1.17,1.19,0)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(1.17,1,0.97)
+
+[node name="Prop_Crate_6" parent="Modules" instance=ExtResource("3")]
+position = Vector3(-1.72,0,0.2)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(0.94,1.13,1.02)
+
+[node name="Prop_Crate_7" parent="Modules" instance=ExtResource("3")]
+position = Vector3(-0.7,0,0.2)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(0.94,1.13,1.02)
+
+[node name="Prop_Crate_8" parent="Modules" instance=ExtResource("3")]
+position = Vector3(0.47,0,0.2)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(0.94,1.13,1.02)
+
+[node name="Prop_Crate_9" parent="Modules" instance=ExtResource("3")]
+position = Vector3(1.55,0,0.2)
+rotation = Vector3(0,0.00000000,0)
+scale = Vector3(0.94,1.13,1.02)
+
+[node name="Prop_Crate_10" parent="Modules" instance=ExtResource("3")]
+position = Vector3(-2.37,0,-1.38)
+rotation = Vector3(0,0.20943951,0)
+scale = Vector3(0.8,0.85,0.82)
