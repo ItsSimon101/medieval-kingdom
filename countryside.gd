@@ -43,7 +43,21 @@ func tree(x: float,z: float,h: float, tone: String) -> void:
 		var canopy := p+Vector3(cos(theta)*spread,h*(.58 if i<4 else .81),sin(theta)*spread)
 		beam(p+Vector3(tilt*.6,h*.39,0),canopy,h*.05,h*.05,"#72563e")
 		var w := h*rng.randf_range(.27,.34)
-		turned(canopy,[Vector2(w*.33,-w*.49),Vector2(w*.93,-w*.22),Vector2(w,.29*w),Vector2(.68*w,.69*w),Vector2(.14*w,.86*w)],8,tone,.91,.16)
+		# Branching sprays leave gaps for the sky, with warm leaf tips over shade.
+		for twig in 11:
+			var dir := Vector3(rng.randf_range(-1,1),rng.randf_range(-.55,1),rng.randf_range(-1,1)).normalized()
+			var end := canopy+dir*w
+			beam(canopy,end,w*.076,w*.064,"#806748")
+			for bunch in 11:
+				var center := canopy.lerp(end,rng.randf_range(.43,1.24))+Vector3(rng.randf_range(-.35,.35),rng.randf_range(-.24,.34),rng.randf_range(-.35,.35))*w
+				for leaf in 3:
+					var v := Vector3(rng.randf_range(-.33,.33),rng.randf_range(-.11,.22),rng.randf_range(-.33,.33))*w
+					var span := Vector3(v.z,.035,-v.x)*.59
+					v *= .82
+					var tip := center+v
+					tint(tone,.19)
+					tri(center,center+v*.45+span,tip)
+					tri(center,tip,center+v*.45-span)
 
 func section(z: float) -> PackedVector3Array:
 	var pts := PackedVector3Array()
@@ -168,7 +182,36 @@ func create() -> ArrayMesh:
 		tint(["#8b9b66","#abb16b","#89996d"][i%3],.1)
 		for j in 3:
 			var dx := .04*j
-			tri(p+Vector3(dx,0,0),p+Vector3(dx+.046,.15+.04*j,.023),p+Vector3(dx+.054,0,0))
+			tri(p+Vector3(dx,0,0),p+Vector3(dx+.046,.08+.018*j,.023),p+Vector3(dx+.054,0,0))
+	# Orchard and distant coppices frame the footpaths from standing height.
+	tree(16.8,1.9,4.7,"#969559")
+	tree(10.3,-2.35,4.0,"#84935f")
+	tree(-12.2,3.2,4.9,"#96995c")
+	for i in 45:
+		var az := TAU*i/45
+		var distance := rng.randf_range(24,33)
+		var xx := cos(az)*distance
+		var zz := sin(az)*distance
+		if absf(xx-river(zz))>2.9: tree(xx,zz,rng.randf_range(2.9,6.6),"#798968")
+	for i in 2100:
+		var x := rng.randf_range(-14,17)
+		var z := rng.randf_range(-9,11)
+		if absf(x-river(z))<2.1 or (absf(z-3.65)<.9 and x>-9 and x<9) or (x>1.1 and x<2.45 and z>-2.8 and z<4): continue
+		var base := grass(x,z)
+		var height := rng.randf_range(.045,.15)
+		for j in 4:
+			var direction := Vector3(rng.randf_range(-.12,.12),height,rng.randf_range(-.12,.12))
+			var width := Vector3(.016,0,.009)
+			tint(["#83935f","#a7a670","#969d66"][i%3],.1)
+			tri(base-width,base+direction,base+width)
+	# Low drystone garden wall. Each course has a broken, moss-flecked crest.
+	for i in 16:
+		var x := -9.27+i*.32
+		for row in 2:
+			var p := grass(x+row*.12,.02)+Vector3.UP*(.10+row*.19)
+			turned(p,[Vector2(.16,-.09),Vector2(.22,-.03),Vector2(.19,.09),Vector2(.13,.13)],7,["#988d75","#888875","#93937a"][i%3],.79,.16)
+		if i%4==0:
+			turned(grass(x,.02)+Vector3.UP*.43,[Vector2(.07,0),Vector2(.12,.03),Vector2(.05,.06)],6,"#81875a")
 	# A tilled plot with individual bent stalks and golden ears.
 	block(-7.8,-.012,5.72,3.45,.10,2.44,"#957646")
 	for i in 16:
@@ -180,7 +223,12 @@ func create() -> ArrayMesh:
 			tint("#b89b50",.13)
 			tri(base,base+Vector3(.035,h,.02),base+Vector3(.024,0,0))
 			var ear := base+Vector3(.034,h,.02)
-			turned(ear,[Vector2(.015,-.09),Vector2(.047,0),Vector2(.028,.075),Vector2(.003,.12)],4,"#d8b456")
+			for k in 5:
+				var p := ear+Vector3(k*.008,k*.023,0)
+				var dx := .023 if k%2 else -.023
+				tint("#cab166",.12)
+				quad(p-Vector3(.007,.03,0),p+Vector3(dx,.003,.008),p+Vector3(dx*1.3,.048,0),p+Vector3(.007,.005,-.007))
+				tri(p+Vector3(dx,.024,0),p+Vector3(dx*2.15,.095,.01),p+Vector3(dx+.005,.022,-.005))
 	for i in 8:
 		var x := -9.65+i*.57
 		block(x,.23,7.08,.085,.58,.095,"#8a6e4b")

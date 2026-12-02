@@ -13,7 +13,7 @@ func _init(seed_value := 27) -> void:
 	rng.seed = seed_value
 
 func tint(hex: String, variation := .0) -> void:
-	if not palette.has(hex): palette[hex] = Color(hex).srgb_to_linear()
+	if not palette.has(hex): palette[hex] = Color(hex) if RenderingServer.get_current_rendering_method() == "gl_compatibility" else Color(hex).srgb_to_linear()
 	paint = palette[hex] * (1.0 + rng.randf_range(-variation,variation))
 	paint.a = 1
 

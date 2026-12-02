@@ -101,6 +101,13 @@ func create(kind: String) -> ArrayMesh:
 			roof(0,0,1.37,1.05,1.22,1.0,"#727b65")
 			doorway(.51,.91,.58,1.10)
 			window(-.54,.8,.90,.48,.43)
+			# The river-facing gable is the first house seen from the bridge.
+			block(1.14,.84,0,.085,.59,.65,OAK)
+			block(1.19,.84,0,.035,.47,.54,GLASS)
+			block(1.22,.84,0,.045,.49,.044,OAK)
+			block(1.22,.83,0,.046,.044,.55,OAK)
+			beam(Vector3(1.14,1.21,-.68),Vector3(1.14,1.94,0),.09,.085,OAK)
+			beam(Vector3(1.14,1.21,.68),Vector3(1.14,1.94,0),.09,.085,OAK)
 			for i in 4: block(1.38,.13+i*.17,.03,.45,.17,.94,WOOD)
 		"manor":
 			shell(3.25,2.45,2.23,1.32,"#ddd0ae")
@@ -150,7 +157,7 @@ func create(kind: String) -> ArrayMesh:
 			turned(Vector3(0,2.5,0),[Vector2(.91,0),Vector2(.68,.4),Vector2(.11,.88)],10,"#677372",.94)
 			doorway(0,.98,.58,1.13)
 			window(.18,1.68,.74,.3,.34)
-		"market":
+		"awning":
 			for i in 9:
 				var x := -1.42+i*.315
 				var cloth := "#b66554" if i%2==0 else "#ecd7a8"
@@ -163,6 +170,7 @@ func create(kind: String) -> ArrayMesh:
 					quad(Vector3(x,a,z),Vector3(x,b,zz),Vector3(x+.315,b,zz),Vector3(x+.315,a,z))
 				tint(cloth)
 				tri(Vector3(x,2,1),Vector3(x+.16,1.78,1.03),Vector3(x+.315,2,1))
+		"market":
 			beam(Vector3(-1.24,1.91,.54),Vector3(-1.86,1.91,.54),.075,.075,OAK)
 			block(-1.68,1.55,.54,.37,.45,.08,"#7f6343")
 			block(-1.68,1.55,.595,.17,.24,.02,"#d4b77a")

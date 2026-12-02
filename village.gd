@@ -13,6 +13,11 @@ const INITIAL := {"day": 0, "treasury": 36, "grain": 0, "purse": 0, "reserve": 0
 	"commission": false, "barn_record": "", "time": 0.0, "paused": false, "speed": 1, "cargo": 0, "wood": 0, "stock_grain": 0, "stock_wood": 0,
 	"reed": 18, "moss": 8, "reed_last": "No orders dispatched yet.", "moss_last": "No timber delivered yet."}
 var state: Dictionary = INITIAL.duplicate()
+var view := SubViewport.new()
+var frame := TextureRect.new()
+var guide: Label
+var guide_left := 0.0
+var muted := false
 var clock_button: Button
 var speed_button: Button
 var hamlet := preload("res://hamlet.gd").new()
@@ -80,13 +85,13 @@ func _ready() -> void:
 	paper(Vector2(895,94),Vector2(350,555),Color("#e9ddc0"))
 	paper(Vector2(909,328),Vector2(322,1),Color("#c1b292"))
 	paper(Vector2(909,452),Vector2(322,1),Color("#c1b292"))
-	var view := SubViewport.new()
+	view.audio_listener_enable_3d = true
 	view.msaa_3d = Viewport.MSAA_2X
 	view.size = Vector2i(870,537)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(view)
 	view.add_child(hamlet)
-	var frame := TextureRect.new()
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame.position = Vector2(17,103)
 	frame.texture = view.get_texture()
 	frame.size = Vector2(view.size)
@@ -114,6 +119,7 @@ func _ready() -> void:
 	decline = button("Decline", 1077, 580, 164, rule.bind(false))
 	clock_button = button("Pause", 470, 21, 100, toggle_clock)
 	speed_button = button("1×", 580, 21, 70, cycle_speed)
+	button("Walk the lane",687,21,164,toggle_view)
 	button("Save", 1054, 37, 88, save_game)
 	button("Load", 1152, 37, 91, load_game)
 	notice = label_at(self, "", Vector2(26, 677), 1210, 17)
@@ -121,6 +127,47 @@ func _ready() -> void:
 		load_game()
 	else:
 		refresh("Choose a 36c public work, then click a marked site. Select a building to inspect it.")
+		tick(18.8)
+	guide = label_at(self,"",Vector2(20,674),1220,17)
+	guide.modulate = Color.WHITE
+	guide.add_theme_color_override("font_shadow_color",Color("#19231e"))
+	guide.add_theme_constant_override("shadow_offset_x",2)
+	guide.add_theme_constant_override("shadow_offset_y",2)
+	toggle_view()
+
+func toggle_view() -> void:
+	var entering := not hamlet.wander.active
+	for child in get_children():
+		if child is CanvasItem and child != frame and child != guide:
+			child.visible = not entering
+	if entering:
+		hamlet.wander.enter(hamlet)
+		frame.position = Vector2.ZERO
+		view.size = Vector2i(1260,730)
+		frame.size = Vector2(view.size)
+		guide.text = "WASD  walk    •    Click to look around    •    ← →  turn    •    Tab / Esc  govern    •    M  sound"
+		guide_left = 9
+	else:
+		hamlet.wander.leave(hamlet)
+		frame.position = Vector2(17,103)
+		view.size = Vector2i(870,537)
+		frame.size = Vector2(view.size)
+	guide.visible = entering
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(guide): return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_TAB or (event.keycode == KEY_ESCAPE and hamlet.wander.active):
+			toggle_view()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_M:
+			muted = not muted
+			AudioServer.set_bus_mute(0,muted)
+	elif hamlet.wander.active:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			hamlet.wander.look(event.relative)
 
 func money(copper: int) -> String:
 	return "%dg %ds %dc" % [floori(copper/900.0), floori(copper/30.0)%30, copper%30]
@@ -145,7 +192,8 @@ func refresh(message := "") -> void:
 			if t >= 4 and t < 12: activity = "Carrying %d grain to market" % state.cargo
 			elif t >= 12 and t < 20: activity = "Walking back to the field"
 			if state.storing and t >= 4 and t < 12: activity = "Storing %d grain in the granary" % state.cargo
-			if t >= 20: activity = "Waiting for the morning harvest"
+			if t >= 20: activity = "Walking home to the kitchen" if t < 22 else "Home for the evening"
+			if t < 2: activity = "Walking out to the field"
 			stock = "%d grain reserved%s" % [state.reserve," · owns barn" if state.barn else ""]
 			if state.granary >= 0: stock += " · %d in granary" % state.stored
 			purse = state.purse
@@ -199,8 +247,12 @@ func cycle_speed() -> void:
 	refresh()
 
 func _process(delta: float) -> void:
+	hamlet.wander.tick(hamlet,delta)
+	if hamlet.wander.active:
+		guide_left = maxf(0,guide_left-delta)
+		guide.visible = guide_left>0
 	if not state.paused:
-		tick(delta * state.speed)
+		tick(delta * state.speed * (.12 if hamlet.wander.active else 1.0))
 
 func tick(seconds: float) -> void:
 	var before: float = state.time

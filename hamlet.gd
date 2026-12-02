@@ -74,6 +74,8 @@ var library := {}
 var homes: Array[Node3D] = []
 var reed_market: Node3D
 var pick_faces := {}
+var wander := preload("res://wander.gd").new()
+var evening := preload("res://evening.gd").new()
 var landscape := Landscape.new(128)
 var route_cache := {}
 var structures := []
@@ -114,7 +116,10 @@ func _ready() -> void:
 	sun.light_color = Color("#ffe4bb")
 	sun.light_energy = 1.17
 	sun.shadow_enabled = true
-	attach(self,Vector3.ZERO,landscape.create())
+	var countryside := attach(self,Vector3.ZERO,landscape.create())
+	var earth := ShaderMaterial.new()
+	earth.shader = preload("res://landscape_finish.gdshader")
+	countryside.material_override = earth
 	for i in HOMES.size():
 		var home := building(["farm","merchant","forester"][i],HOMES[i])
 		home.position.y = landscape.level(home.position.x,home.position.z) + .075
@@ -169,6 +174,9 @@ func _ready() -> void:
 	camera.size = 19.5
 	add_child(camera)
 	camera.current = true
+	add_child(evening)
+	var fabric := attach(reed_market,Vector3.ZERO,Architecture.new().create("awning"))
+	evening.install(self,env,sun,fabric)
 	aim()
 
 func aim() -> void:
@@ -193,6 +201,7 @@ func update_village(index: int, state: Dictionary, project: String, inspected: S
 			marker.position = PLOTS[i]+Vector3.UP*.07
 
 func handle(event: InputEvent) -> void:
+	if wander.active: return
 	if event is InputEventMouseMotion:
 		if event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			yaw -= event.relative.x*.012
@@ -266,11 +275,7 @@ func pick(point: Vector2) -> void:
 			if sites[i].visible and ground.distance_to(PLOTS[i]) < 1.4:
 				plot_clicked.emit(i)
 
-# Workers take the shortest clear route around solid walls. Roof overhangs
-# and stall awnings can be walked under. Reuse routes until construction changes.
-func walk_path(a: Vector3,b: Vector3) -> Curve3D:
-	var key := [a,b]
-	if route_cache.has(key): return route_cache[key]
+func solid_walls() -> Array[Rect2]:
 	var walls: Array[Rect2] = []
 	for i in HOMES.size():
 		var extent: Vector2 = [Vector2(1.63,1.05),Vector2(1.20,1.0),Vector2(1.25,.93)][i]
@@ -281,6 +286,14 @@ func walk_path(a: Vector3,b: Vector3) -> Curve3D:
 		if i in structures.slice(0,3):
 			walls.append(Rect2(PLOTS[i].x-1.23,PLOTS[i].z-.94,2.46,1.88))
 	if barn.visible or scaffold.visible: walls.append(Rect2(-10.48,-3.62,3.36,2.24))
+	return walls
+
+# Workers take the shortest clear route around solid walls. Roof overhangs
+# and stall awnings can be walked under. Reuse routes until construction changes.
+func walk_path(a: Vector3,b: Vector3) -> Curve3D:
+	var key := [a,b]
+	if route_cache.has(key): return route_cache[key]
+	var walls := solid_walls()
 	var points: Array[Vector2] = [Vector2(a.x,a.z),Vector2(b.x,b.z)]
 	for wall in walls:
 		var outer := wall.grow(.09)
@@ -326,14 +339,19 @@ func show_routines(t: float, cargo: int, wood: int, market_grain: int, market_wo
 	if yard_site >= 0: landing = PLOTS[yard_site] + Vector3(0,0,1.2)
 	var destination: Vector3 = MARKET if store_site < 0 else PLOTS[store_site]+Vector3(0,0,1.1)
 	var door := Vector3(2,0,-2.7)
-	if t < 12:
+	var kitchen_door := Vector3(-6,0,2.26)
+	if t < 2:
+		walk(0,kitchen_door,FIELD,t/2,t)
+	elif t < 12:
 		walk(0,FIELD,destination,(t-4)/8,t)
-	else:
+	elif t < 20:
 		walk(0,destination,FIELD,(t-12)/8,t)
-	if t < 20:
+	else:
+		walk(0,FIELD,kitchen_door,(t-20)/2,t)
+	if t < 20.7:
 		walk(1,door,STALL,t/4,t)
 	else:
-		walk(1,STALL,door,(t-20)/4,t)
+		walk(1,STALL,door,(t-20.7)/3.3,t)
 	if t < 12:
 		walk(2,GROVE,landing,(t-8)/4,t)
 	elif t < 16:
@@ -347,3 +365,4 @@ func show_routines(t: float, cargo: int, wood: int, market_grain: int, market_wo
 	grain_stack.visible = market_grain > 0
 	timber_stack.visible = market_wood > 0
 	for rotor in windmill: rotor.rotation.z = t*TAU/8
+	evening.set_hour(t)

@@ -1,8 +1,12 @@
 # Alderford · Medieval Kingdom
 
-Open project.godot in Godot 4.7.2 (standard edition) and press F5. The village runs as soon as it opens. Use Pause / Play and click the speed button to cycle through 1×, 2× and 4×. One village day lasts 24 seconds at normal speed.
+Open project.godot in Godot 4.7.2 and press F5. A fresh village opens on the lane outside the Alders’ kitchen in late afternoon. Existing saves open at their saved hour.
 
-Click a moving worker, cottage or family name to see that household’s current routine, stock, purse and latest transaction. Scroll over the 3D village to zoom, drag with the right mouse button to orbit, and drag with the middle button to pan.
+**Walk.** Use WASD to move. Click once for mouse look, or use the arrow keys to turn and walk. Follow the market lane down to the wooden footbridge. At closing time Edith packs a crate, the striped awning rolls back, and Oren goes home. M toggles sound. The controls fade as you walk.
+
+**Govern.** Press Tab or Esc to return to the overhead view. Click a worker or building, place public works, save, pause, or change speed. Scroll to zoom, right-drag to orbit and middle-drag to pan. Tab or **Walk the lane** returns you to where you were standing. One day takes 24 seconds at normal governance speed. Walking slows the same simulation to give you time to explore.
+
+![Alderford at street level in Godot](art/homecoming.jpg)
 
 Oren Alder harvests the field, puts 30% of its grain into crown stores, reserves 10% at home and carries the rest to market. Visiting merchants pay one copper per grain on delivery, with 30% of that payment going to the crown. Ada Moss cuts six timber per day and earns two copper per timber on delivery. Edith Reed runs the stall, holds the goods for the merchants, then earns one copper per ten units (rounded up) when the order ships. Thirty copper make a silver and thirty silver a gold.
 
