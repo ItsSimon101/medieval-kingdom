@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Layout := preload("res://city_layout.gd")
 const JOBS := ["Grower","Baker","Woodcutter","Mason","Smith","Weaver"]
 const GOODS := ["grain","bread","timber","stone","tools","cloth"]
 const YIELD := [7,6,6,4,4,5]
@@ -11,10 +12,10 @@ const PLOT_FEE := 30
 const TAX := 4
 
 static func plot(index: int) -> Vector3:
-	return Vector3(19.5+(index%6)*4.8,0,(floori(index/6.0)-6)*5.0-2.45)
+	return Layout.plot(index)
 
 static func shop(job: int) -> Vector3:
-	return Vector3(19.5+job*4.8,0,35)
+	return Layout.SHOP_POINTS[job]
 static func age(c: Dictionary,p: Dictionary) -> int: return floori((c.day-p.born)/2.0)
 static func resident(c: Dictionary,id: int) -> Dictionary: return c.people[id]
 static func title(c: Dictionary) -> String: return ["Village","Market town","Borough","City"][c.rank]

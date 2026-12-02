@@ -1,5 +1,6 @@
 extends Node3D
 const City := preload("res://city.gd")
+const Layout := preload("res://city_layout.gd")
 const People := preload("res://villagers.gd")
 const EXCHANGE := Vector3(17.6,0,10)
 var h
@@ -13,32 +14,28 @@ var fair_tower: Node3D
 var bakehouse: Node3D
 var annexes := {}
 var last_rank := -1
+var gardens := {}
+var lane_meshes := {}
+var market_model: Node3D
 
 func setup(world) -> void:
 	h=world
 	var road=preload("res://countryside.gd").new(711)
-	# Paint lane strips in short segments so the terrain can climb under them.
-	for i in 14:
-		var z:= -30.0+i*5
-		road.lane([Vector2(17,z),Vector2(31,z),Vector2(45,z)],[.56,.60,.54])
-	for col in 7:
-		var x:=17.1+col*4.8
-		for row in 13:
-			var z:=-30.0+row*5
-			road.lane([Vector2(x,z),Vector2(x,z+5)],[.52,.52])
-	road.lane([Vector2(14.8,0),Vector2(17.5,0)],[.49,.62])
-	# Orchard trees and low garden fences break up the house rows.
-	for i in City.LOTS:
-		var lot:=City.plot(i)
-		for post in 4:
-			road.block(lot.x-.96+post*.64,.21,lot.z-1.6,.09,.46,.09,"#8d7759")
-		road.block(lot.x,.25,lot.z-1.6,2.1,.09,.08,"#9d8765")
-		if i%3==1:
-			var trunk:=lot+Vector3(1.48,0,-1.05)
-			road.beam(trunk,trunk+Vector3.UP*1.6,.13,.09,"#79614d")
-			for k in 5:
-				var tip:=trunk+Vector3(.32*cos(k*1.9),1.35+.14*k,.32*sin(k*1.9))
-				road.turned(tip,[Vector2(.29,-.32),Vector2(.63,.02),Vector2(.37,.40),Vector2(.06,.57)],7,["#899759","#738957","#99a467"][k%3])
+	# One winding spine links the bridge, market and workshop road. Side lanes
+	# open only as residents actually develop their neighbourhoods.
+	paint(road,Layout.SPINE,.67)
+	paint(road,[Vector3(14.8,0,0),Vector3(17.2,0,.2),Layout.SPINE[4]],.58)
+	paint(road,[Layout.SPINE[5],Vector3(19.8,0,10.4),EXCHANGE],.72)
+	for j in City.JOBS.size():
+		paint(road,[Layout.SPINE[Layout.SHOP_JUNCTIONS[j]],City.shop(j)],.45)
+	for j in Layout.LANES.size():
+		var branch=preload("res://countryside.gd").new(800+j)
+		paint(branch,Layout.LANES[j],.46+float(j%3)*.07)
+		lane_meshes[j]=h.attach(self,Vector3.ZERO,branch.mesh())
+		lane_meshes[j].hide()
+	# Small public greens, not a fence around every empty lot.
+	for at in [Vector3(17.5,0,-12),Vector3(17.0,0,-20),Vector3(17.3,0,22),Vector3(17.0,0,31),Vector3(17.0,0,-4),Vector3(18.3,0,14)]:
+		orchard_tree(road,at,2.4)
 	h.attach(self,Vector3.ZERO,road.mesh())
 	for j in City.JOBS.size():
 		var at:=City.shop(j)+Vector3(0,0,1.65)
@@ -54,10 +51,10 @@ func setup(world) -> void:
 		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		shop_model.add_child(label)
 		label.position=Vector3(0,2.7,0)
-	var square=h.building("market",EXCHANGE+Vector3(-.2,0,-1.7))
-	square.position.y=h.landscape.level(square.position.x,square.position.z)
-	fair_tower=h.building("manor",Vector3(45,0,13))
-	fair_tower.position.y=h.landscape.level(45,13)
+	market_model=h.building("market",EXCHANGE+Vector3(-.2,0,-1.7))
+	market_model.position.y=h.landscape.level(market_model.position.x,market_model.position.z)
+	fair_tower=h.building("manor",Vector3(42.8,0,30.5))
+	fair_tower.position.y=h.landscape.level(42.8,30.5)
 	fair_tower.visible=false
 	bakehouse=h.building("merchant",Vector3(19.5,0,32.6))
 	var oven=h.group(bakehouse,Vector3(1.05,0,.4))
@@ -78,6 +75,40 @@ func setup(world) -> void:
 		batch.multimesh=mm
 		add_child(batch)
 		figures.append(batch)
+
+func paint(art, points: Array, width: float) -> void:
+	var flat: Array=[]
+	var widths: Array=[]
+	for i in points.size():
+		var p: Vector3=points[i]
+		flat.append(Vector2(p.x,p.z))
+		widths.append(width*(1.0+.12*sin(i*1.7)))
+	art.lane(flat,widths)
+
+func orchard_tree(art, at: Vector3, height: float) -> void:
+	art.beam(at,at+Vector3.UP*height*.8,.15,.13,"#79614d")
+	for k in 7:
+		var tip:=at+Vector3(.38*cos(k*1.9),height*.66+.10*k,.38*sin(k*1.9))
+		art.turned(tip,[Vector2(.23,-.27),Vector2(.65,.02),Vector2(.43,.42),Vector2(.04,.65)],7,["#899759","#738957","#99a467"][k%3])
+
+func yard_for(i: int) -> Node3D:
+	var art=preload("res://countryside.gd").new(900+i)
+	var p:=City.plot(i)
+	var front:=Layout.frontage(i)
+	paint(art,[p.lerp(front,.55),front],.25)
+	var d: Vector3=(p-front).normalized()
+	var side:=Vector3(d.z,0,-d.x)
+	var rear:=p+d*1.45
+	if i%3==0:
+		art.fence(rear-side*.92,rear+side*.92,3)
+	elif i%3==1:
+		orchard_tree(art,rear+side*.66,1.9)
+	else:
+		for k in 3:
+			var q:=rear+side*(k-1)*.43
+			art.block(q.x,.045,q.z,.34,.09,.38,"#826c4d")
+			art.turned(q+Vector3.UP*.08,[Vector2(.12,0),Vector2(.17,.11),Vector2(.04,.23)],6,"#899661")
+	return h.attach(self,Vector3.ZERO,art.mesh())
 
 func workbench(trade: int) -> ArrayMesh:
 	var art:=preload("res://craft.gd").new(49+trade)
@@ -117,21 +148,28 @@ func workbench(trade: int) -> ArrayMesh:
 
 func sync(c: Dictionary) -> void:
 	owners.clear()
-	for i in homes: homes[i].visible=c.lots[i].built
+	for j in lane_meshes: lane_meshes[j].hide()
+	for i in homes:
+		homes[i].visible=c.lots[i].built
+		gardens[i].visible=c.lots[i].built
 	for i in c.lots.size():
 		owners[i]=c.lots[i].owner
+		if c.lots[i].built: lane_meshes[Layout.lane_id(i)].show()
 		if c.lots[i].built and not homes.has(i):
 			var p:=City.plot(i)
-			var model=h.building(["merchant","forester","farm","merchant","forester","merchant","barn"][i%7],p)
-			model.position.y=h.landscape.level(p.x,p.z)
-			model.scale=Vector3.ONE*(.83+float(i%3)*.06)
+			var model=h.building(["merchant","forester","farm","merchant","forester","merchant","granary"][i%7],p)
+			model.position.y=h.landscape.level(p.x,p.z)+.035
+			model.scale=Vector3.ONE*(.79+float(i%5)*.045)
+			model.rotation.y=Layout.facing(i)
+			gardens[i]=yard_for(i)
 			homes[i]=model
 	bakehouse.visible=c.ward.open
 	for i in annexes: annexes[i].visible=c.ward.annexes.has(i)
 	for i in c.ward.annexes:
 		if annexes.has(i):continue
-		var p:=City.plot(i)+Vector3(1.12,0,-.34)
+		var p:=City.plot(i)+Basis(Vector3.UP,Layout.facing(i))*Vector3(1.12,0,-.34)
 		var wing=h.group(self,p)
+		wing.rotation.y=Layout.facing(i)
 		h.box(wing,Vector3(0,.5,0),Vector3(.92,1,1.24),"#c9ac85")
 		var roof=h.box(wing,Vector3(0,1.09,0),Vector3(1.12,.16,1.48),"#94654e")
 		roof.rotation.z=-.22
@@ -154,19 +192,21 @@ func sync(c: Dictionary) -> void:
 			paths[id][1]=counts[j]
 			counts[j]+=1
 			continue
-		var house:=City.plot(person.home)
-		var door:=house+Vector3((id%3-1)*.24,0,1.32)
-		var street:=house.z+2.45
-		var lane:=house.x-2.4
-		var workplace:=City.shop(destination) if destination<6 else Vector3(17.3,0,-9.6)
+		var access:=Layout.access(person.home)
+		var lane:=Layout.lane_id(person.home)
+		var workplace:=City.shop(destination) if destination<6 else Vector3(17.5,0,-8)
 		workplace+=Vector3((id%5-2)*.24,0,(floori(id/5.0)%3-1)*.24)
 		var square:=EXCHANGE+Vector3((id%9-4)*.26,0,(floori(id/9.0)%5-2)*.21)
-		var wa:=Vector3(workplace.x,0,35 if destination<6 else -10)
-		var da:=Vector3(door.x,0,street)
-		var corner:=Vector3(lane,0,street)
-		var to_work:=route([door,da,corner,Vector3(lane,0,wa.z),wa,workplace])
-		var to_square:=route([workplace,wa,Vector3(lane,0,wa.z),Vector3(lane,0,10),Vector3(square.x,0,10),square])
-		var back:=route([square,Vector3(square.x,0,10),Vector3(lane,0,10),corner,da,door])
+		var work_junction: int=Layout.SHOP_JUNCTIONS[destination] if destination<6 else 3
+		var work_link: Array=[City.shop(destination),workplace] if destination<6 else [City.shop(2),workplace]
+		var return_link:=work_link.duplicate()
+		return_link.reverse()
+		var home_link:=access.duplicate()
+		home_link.reverse()
+		var market_link: Array=[Vector3(19.8,0,10.4),square]
+		var to_work:=route(access+Layout.trunk(lane,work_junction)+work_link)
+		var to_square:=route(return_link+Layout.trunk(work_junction,5)+market_link)
+		var back:=route([square,Vector3(19.8,0,10.4)]+Layout.trunk(5,lane)+home_link)
 		paths[id]=[j,counts[j],to_work,to_square,back,person.home,destination]
 		counts[j]+=1
 	for j in 7:
@@ -221,12 +261,11 @@ func pick(origin: Vector3,ray: Vector3,nearer: float) -> int:
 func near_house(p: Vector3) -> bool:
 	if p.x<16.5:return false
 	if bakehouse.visible and absf(p.x-19.8)<1.65 and absf(p.z-32.6)<1.15:return true
-	var col:=roundi((p.x-19.5)/4.8)
-	var row:=roundi((p.z+2.45)/5.0)+6
-	if col>=0 and col<6 and row>=0 and row<13 and homes.has(row*6+col) and homes[row*6+col].visible:
-		var q:=City.plot(row*6+col)
-		if absf(p.x-q.x)<1.50 and absf(p.z-q.z)<1.15:return true
+	for i in homes:
+		if not homes[i].visible: continue
+		var local: Vector3=homes[i].to_local(p)
+		if absf(local.x)<1.50 and absf(local.z)<1.20:return true
 	for shop in shops:
 		if absf(p.x-shop.position.x)<1.48 and absf(p.z-shop.position.z)<1.18:return true
-	if fair_tower.visible and absf(p.x-45)<1.9 and absf(p.z-13)<1.5:return true
-	return absf(p.x-17.4)<1.43 and absf(p.z-8.3)<.8
+	if fair_tower.visible and absf(p.x-fair_tower.position.x)<1.9 and absf(p.z-fair_tower.position.z)<1.5:return true
+	return absf(p.x-market_model.position.x)<1.43 and absf(p.z-market_model.position.z)<.8

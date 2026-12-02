@@ -59,3 +59,10 @@ A fresh village starts with 36 copper. Choose a granary, timber yard or mill, th
 Save and Load preserve the clock, stock, construction and payments. Older villages keep their existing treasury, mills and barns. A previously built barn retains its original 84-copper contract.
 
 See medieval-kingdom-roadmap for the longer plan.
+
+## Organic Eastbank layout patch
+- Keeps 78 stable deed IDs and the same simulation/save structure. Existing Eastbank buildings are repositioned when loading; the original hamlet is unchanged.
+- Replaces the rectangular road grid with an irregular spine, eight differently sized branching lanes, dispersed workshops and a bridge/market link.
+- Initial households occupy four central lanes. Further residential lanes and individual gardens appear as plots develop; land selection uses the new physical coordinates.
+- House facing, scale, garden detail, annex orientation, walking routes and walking collision checks use the new layout.
+- This patch uses a fixed authored road/plot topology, not unbounded procedural generation.
