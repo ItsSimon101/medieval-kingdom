@@ -90,6 +90,7 @@ func draw_page() -> void:
 	subhead.text="%s     •     Popularity %d / 100     •     Crown %dc     •     %d grain" % [Manor.date(s),s.manor.approval,s.treasury,s.grain]
 	match page:
 		"Eastbank": census(s.city)
+		"Apprentices": guild(s.city)
 		"Ward": ward(s)
 		"Council":
 			if Manor.available(s):
@@ -150,7 +151,13 @@ func census(c: Dictionary) -> void:
 		line(content,p.name,26)
 		var years:=City.age(c,p) if p.alive else floori((p.died-p.born)/2.0)
 		line(content,"%d years · %s · Home %d · %dc saved" % [years,("Child" if p.job<0 else City.JOBS[p.job]) if p.alive else "Deceased",p.home+1,p.cash])
-		line(content,p.decision)
+		line(content,p.decision if p.job>=0 or not c.trainees.has(citizen) else "Learning the %s trade." % City.JOBS[p.training_trade].to_lower())
+		if p.has("last_mentor"):
+			var master: Dictionary=c.people[p.last_mentor]
+			action(content,("Mentor · " if c.trainees.has(citizen) else "Former mentor · ")+master.name,open_resident.bind(master.id))
+		for j in City.JOBS.size():
+			var count:=City.shifts(p,j)
+			if count>0:line(content,"%s · %d paid shifts%s" % [City.JOBS[j],count," · trained" if count>=City.TRAINING_SHIFTS else ""],16)
 		for relation in ["parents","children","spouse"]:
 			var relatives: Array=([p.spouse] if p.spouse>=0 else []) if relation=="spouse" else p[relation]
 			for id in relatives:
@@ -159,6 +166,7 @@ func census(c: Dictionary) -> void:
 	line(content,"Eastbank · "+City.title(c),26)
 	line(content,"%d residents · %d children · %d of %d plots developed · %d births · %d deaths" % [c.living.size(),c.living.size()-int(c.jobs.reduce(func(a,b):return a+b,0)),24+c.built,City.LOTS,c.births,c.deaths])
 	line(content,"Every two village days mark one year of a resident’s life. Adults choose a trade at 18 and can buy their own home.",16)
+	action(content,"Apprentice register · %d learning" % c.trainees.size(),open_page.bind("Apprentices"))
 	var jobs:=PackedStringArray()
 	for i in City.JOBS.size(): jobs.append("%s %d" % [City.JOBS[i],c.jobs[i]])
 	line(content,"   ·   ".join(jobs),16)
@@ -210,3 +218,17 @@ func award_land(id: int) -> void:
 		village.census_day=-1
 		village.refresh(village.state.city.news[0])
 	draw_page()
+
+func open_resident(id: int) -> void:
+	citizen=id
+	open_page("Eastbank")
+
+func guild(c: Dictionary) -> void:
+	line(content,"Apprentice register",26)
+	line(content,"From 13 to 17, residents can train with a local worker. Each productive shift earns one copper. Three shifts qualify them for higher output in that trade.",17)
+	if c.trainees.is_empty():line(content,"No apprentices have a placement today.")
+	for id in c.trainees:
+		var teen: Dictionary=c.people[id]
+		var master: Dictionary=c.people[c.trainees[id]]
+		action(content,"%s · %s · %d shifts" % [teen.name,City.JOBS[master.job],City.shifts(teen,master.job)],open_resident.bind(id))
+		line(content,"Learning from "+master.name,16)

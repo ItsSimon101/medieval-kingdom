@@ -35,6 +35,7 @@ static func add(c: Dictionary,surname: String,years: int,home: int,parents: Arra
 static func ensure(s: Dictionary) -> void:
 	if s.has("city"):
 		ensure_ward(s.city)
+		if not s.city.has("trainees"): place_apprentices(s.city)
 		return
 	var c := {"day":int(s.day),"people":[],"living":[],"lots":[],"stock":[46,75,47,38,24,34],"jobs":[0,0,0,0,0,0],
 		"market":5200,"news":[],"rank":0,"births":0,"deaths":0,"built":0,"exports":0,"imported":0}
@@ -56,12 +57,62 @@ static func ensure(s: Dictionary) -> void:
 		child.cash=6+i%8
 	for id in c.living:
 		var p: Dictionary=c.people[id]
-		if age(c,p)>=18: choose(c,p,true)
+		if age(c,p)>=18:
+			choose(c,p,true)
+			p.career_day=c.day-5
+	place_apprentices(c)
 	log_event(c,"The Eastbank census opens with 24 households and 72 residents.")
 
 static func target(c: Dictionary,j: int) -> float:
 	var n: int=c.living.size()
 	return [n*1.3,n*1.65,n*.68,n*.48,n*.42,n*.62][j]
+
+const TRAINING_SHIFTS := 3
+
+static func shifts(p: Dictionary,j: int) -> int:
+	return p.get("lessons",{}).get(j,0)
+
+static func trade_score(c: Dictionary,p: Dictionary,j: int) -> float:
+	var ideal:=target(c,j)
+	var workers: int=c.jobs[j]-(1 if p.job==j else 0)
+	var need: float=(ideal-c.stock[j]-workers*YIELD[j]*.85)/ideal
+	var aptitude: float=((int(p.id)*11+j*7+int(p.id)*j)%17)/90.0
+	return need+aptitude+mini(shifts(p,j),TRAINING_SHIFTS)*.055
+
+static func place_apprentices(c: Dictionary) -> void:
+	var previous: Dictionary=c.get("trainees",{})
+	var available: Dictionary={}
+	var teens: Array=[]
+	for id in c.living:
+		var p: Dictionary=c.people[id]
+		var years:=age(c,p)
+		if years>=13 and years<18: teens.append(id)
+		elif years>=24 and p.job>=0 and c.day-p.career_day>=3: available[id]=true
+	var assigned: Dictionary={}
+	for id in teens:
+		var mentor: int=previous.get(id,-1)
+		if available.has(mentor) and c.people[mentor].job==c.people[id].get("training_trade",-1):
+			assigned[id]=mentor
+			available.erase(mentor)
+	for id in teens:
+		if assigned.has(id):continue
+		var p: Dictionary=c.people[id]
+		var best:=-1
+		var highest:=-INF
+		for mentor in available:
+			var master: Dictionary=c.people[mentor]
+			var score:=trade_score(c,p,master.job)-plot(p.home).distance_to(plot(master.home))*.002
+			if mentor in p.parents:score+=.045
+			if score>highest:
+				best=mentor
+				highest=score
+		if best>=0:
+			assigned[id]=best
+			available.erase(best)
+			p.training_trade=c.people[best].job
+			p.last_mentor=best
+			log_event(c,"%s joined %s to learn the %s trade." % [p.name,c.people[best].name,JOBS[p.training_trade].to_lower()])
+	c.trainees=assigned
 
 static func choose(c: Dictionary,p: Dictionary,force: bool) -> void:
 	var old: int=p.job
@@ -70,11 +121,7 @@ static func choose(c: Dictionary,p: Dictionary,force: bool) -> void:
 	var highest:=-INF
 	var current:=-INF
 	for j in JOBS.size():
-		var ideal:=target(c,j)
-		var workers: int=c.jobs[j]-(1 if old==j else 0)
-		var need: float=(ideal-c.stock[j]-workers*YIELD[j]*.85)/ideal
-		var aptitude: float=((int(p.id)*11+j*7+int(p.id)*j)%17)/90.0
-		var score:=need+aptitude
+		var score:=trade_score(c,p,j)
 		if j==old: current=score
 		if score>highest:
 			highest=score
@@ -85,6 +132,7 @@ static func choose(c: Dictionary,p: Dictionary,force: bool) -> void:
 		c.jobs[best]+=1
 		p.career_day=c.day
 		p.decision="Chose %s work: %d %s in stock against a target of %d." % [JOBS[best].to_lower(),c.stock[best],GOODS[best],ceili(target(c,best))]
+		if shifts(p,best)>=TRAINING_SHIFTS: p.decision+=" Completed apprenticeship in this trade."
 		if old>=0 or not force: log_event(c,p.name+" · "+p.decision)
 
 static func work(c: Dictionary) -> void:
@@ -95,7 +143,8 @@ static func work(c: Dictionary) -> void:
 		var j: int=p.job
 		p.last_pay=0
 		if j<0: continue
-		var qty:=mini(YIELD[j],maxi(0,ceili(target(c,j)*1.5)-int(c.stock[j])))
+		var daily_limit: int=YIELD[j]+(1 if shifts(p,j)>=TRAINING_SHIFTS else 0)
+		var qty:=mini(daily_limit,maxi(0,ceili(target(c,j)*1.5)-int(c.stock[j])))
 		qty=mini(qty,floori(float(c.market)/PRICE[j]))
 		if j==1: qty=mini(qty,int(c.stock[0])*2)
 		if j==4: qty=mini(qty,int(c.stock[2])*2)
@@ -106,6 +155,20 @@ static func work(c: Dictionary) -> void:
 		p.last_pay=qty*PRICE[j]
 		p.cash+=p.last_pay
 		c.market-=p.last_pay
+
+	for id in c.trainees:
+		var master: Dictionary=c.people[c.trainees[id]]
+		if master.last_pay<=0:continue
+		var teen: Dictionary=c.people[id]
+		var j: int=master.job
+		if not teen.has("lessons"):teen.lessons={}
+		teen.lessons[j]=shifts(teen,j)+1
+		master.last_pay-=1
+		master.cash-=1
+		teen.last_pay=1
+		teen.cash+=1
+		if shifts(teen,j)==TRAINING_SHIFTS:
+			log_event(c,"%s completed three workshop shifts with %s in the %s trade." % [teen.name,master.name,JOBS[j].to_lower()])
 
 static func market_close(s: Dictionary) -> void:
 	var c: Dictionary=s.city
@@ -276,6 +339,7 @@ static func dawn(s: Dictionary) -> void:
 	for id in c.living:
 		var p: Dictionary=c.people[id]
 		if age(c,p)>=18: choose(c,p,false)
+	place_apprentices(c)
 	families(c)
 	ward_dawn(c)
 	if not c.ward.open and c.ward.pledged==OVEN_COST: commission_oven(s)

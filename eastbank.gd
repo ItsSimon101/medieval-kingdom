@@ -46,6 +46,7 @@ func setup(world) -> void:
 		shop_model.rotation.y=PI
 		shop_model.position.y=h.landscape.level(at.x,at.z)
 		shops.append(shop_model)
+		h.attach(self,City.shop(j)+Vector3(1,.03,.24),workbench(j))
 		var label:=Label3D.new()
 		label.text=City.JOBS[j]
 		label.font_size=28
@@ -77,6 +78,42 @@ func setup(world) -> void:
 		batch.multimesh=mm
 		add_child(batch)
 		figures.append(batch)
+
+func workbench(trade: int) -> ArrayMesh:
+	var art:=preload("res://craft.gd").new(49+trade)
+	match trade:
+		0:
+			for i in 3:
+				var pos:=Vector3(.32*cos(i*2),0,.23*sin(i*2))
+				art.turned(pos,[Vector2(.16,0),Vector2(.23,.18),Vector2(.18,.38),Vector2(.08,.44),Vector2(.11,.47)],9,"#bc9e6d")
+				art.turned(pos+Vector3.UP*.43,[Vector2(.095,0),Vector2(.10,.024)],8,"#776449")
+		1:
+			art.block(0,.35,0,1.05,.08,.56,"#987456")
+			for x in [-.42,.42]:
+				art.block(x,.17,0,.09,.34,.43,"#71573e")
+			for i in 4:
+				art.turned(Vector3((i%2-.5)*.44,.39,(floori(i/2.0)-.5)*.24),[Vector2(.16,0),Vector2(.19,.04),Vector2(.12,.12),Vector2(.05,.13)],10,"#c69557",.52)
+		2:
+			for i in 6:
+				art.beam(Vector3(-.46,.11+floori(i/3.0)*.20,(i%3-1)*.22),Vector3(.48,.11+floori(i/3.0)*.20,(i%3-1)*.22),.19,.20,"#946843")
+		3:
+			for i in 5:
+				art.block((i%3-1)*.36,.1+floori(i/3.0)*.21,0,.34,.20,.43,["#988f80","#aa9f8b"][i%2])
+			art.beam(Vector3(-.35,.44,0),Vector3(.05,.57,.13),.04,.04,"#5a5550")
+		4:
+			art.turned(Vector3.ZERO,[Vector2(.32,0),Vector2(.29,.38)],9,"#886a4d")
+			art.block(0,.43,0,.46,.10,.26,"#4d5154")
+			art.block(0,.54,0,.25,.18,.18,"#53595b")
+			art.block(.02,.66,0,.62,.11,.25,"#666b6b")
+			art.beam(Vector3(.29,.64,0),Vector3(.54,.65,0),.09,.11,"#777a78")
+		5:
+			for x in [-.43,.43]:
+				art.block(x,.61,0,.10,1.22,.13,"#816145")
+				art.block(x,.07,0,.16,.12,.55,"#896c4a")
+			for y in [.31,1.12]:art.block(0,y,0,.89,.09,.10,"#977650")
+			for i in 19:art.block(-.36+i*.04,.73,0,.012,.76,.02,"#dfcc9c")
+			for i in 12:art.block(0,.37+.032*i,.025,.75,.035,.035,["#8a6154","#b39670","#648384"][floori(i/4.0)])
+	return art.mesh()
 
 func sync(c: Dictionary) -> void:
 	owners.clear()
@@ -111,7 +148,8 @@ func sync(c: Dictionary) -> void:
 	for id in c.living:
 		var person: Dictionary=c.people[id]
 		var j: int=person.job if person.job>=0 else 6
-		if previous.has(id) and previous[id][0]==j and previous[id][5]==person.home:
+		var destination: int=person.training_trade if c.trainees.has(id) else j
+		if previous.has(id) and previous[id][0]==j and previous[id][5]==person.home and previous[id][6]==destination:
 			paths[id]=previous[id]
 			paths[id][1]=counts[j]
 			counts[j]+=1
@@ -120,16 +158,16 @@ func sync(c: Dictionary) -> void:
 		var door:=house+Vector3((id%3-1)*.24,0,1.32)
 		var street:=house.z+2.45
 		var lane:=house.x-2.4
-		var workplace:=City.shop(j) if j<6 else Vector3(17.3,0,-9.6)
+		var workplace:=City.shop(destination) if destination<6 else Vector3(17.3,0,-9.6)
 		workplace+=Vector3((id%5-2)*.24,0,(floori(id/5.0)%3-1)*.24)
 		var square:=EXCHANGE+Vector3((id%9-4)*.26,0,(floori(id/9.0)%5-2)*.21)
-		var wa:=Vector3(workplace.x,0,35 if j<6 else -10)
+		var wa:=Vector3(workplace.x,0,35 if destination<6 else -10)
 		var da:=Vector3(door.x,0,street)
 		var corner:=Vector3(lane,0,street)
 		var to_work:=route([door,da,corner,Vector3(lane,0,wa.z),wa,workplace])
 		var to_square:=route([workplace,wa,Vector3(lane,0,wa.z),Vector3(lane,0,10),Vector3(square.x,0,10),square])
 		var back:=route([square,Vector3(square.x,0,10),Vector3(lane,0,10),corner,da,door])
-		paths[id]=[j,counts[j],to_work,to_square,back,person.home]
+		paths[id]=[j,counts[j],to_work,to_square,back,person.home,destination]
 		counts[j]+=1
 	for j in 7:
 		figures[j].multimesh.instance_count=counts[j]
