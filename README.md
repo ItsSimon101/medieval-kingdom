@@ -1,11 +1,11 @@
 # Alderford · Medieval Kingdom
 
-Open this folder's project.godot in Godot 4.7.2 (standard edition) and press F5.
+Open project.godot in Godot 4.7.2 (standard edition) and press F5. The village runs as soon as it opens. Use Pause / Play and click the speed button to cycle through 1×, 2× and 4×. One village day lasts 24 seconds at normal speed.
 
-Click a cottage or its family name to inspect its owners. Advance one day to harvest, trade and collect tribute. The clock moves only when you choose. Read the last harvest to follow the grain and copper. Thirty copper make a silver and thirty silver a gold.
+Click a moving worker, cottage or family name to see that household’s current routine, stock, purse and latest transaction. Scroll over the 3D village to zoom, drag with the right mouse button to orbit, and drag with the middle button to pan.
 
-The Alder family saves its first 84 copper for a barn. Once the crown has 36 copper, place a public mill on either marked site to increase production. Grant or decline the family's seed petition. A grant spends 30 grain and increases future harvests. Save writes the village to local user data. Load restores it, and the next launch automatically opens the last manual save.
+Oren Alder harvests the field, puts 30% of its grain into crown stores, reserves 10% at home and carries the rest to market. Visiting merchants pay one copper per grain on delivery, with 30% of that payment going to the crown. Ada Moss cuts six timber per day and earns two copper per timber on delivery. Edith Reed runs the stall, holds the goods for the merchants, then earns one copper per ten units (rounded up) when the order ships. Thirty copper make a silver and thirty silver a gold.
 
-The first village concentrates on one producing farm. The other two households are inspectable residents. See medieval-kingdom-roadmap for the longer plan.
+Grant the Alders’ seed petition for 30 grain to improve the next harvest. The family buys a barn when it saves 84 copper. Spend 36 copper on a public mill and choose one of the marked sites. Save and Load preserve the clock, carried goods and balances. Earlier saves resume on the next morning with their existing treasury and property.
 
-The village is a modeled 3D diorama. Scroll over the village to zoom, drag with the right mouse button to orbit, and drag with the middle button to pan. Click a cottage to inspect its household. Advancing the day settles its accounts immediately and shows the farmer carrying the crop to market and returning empty-handed.
+See medieval-kingdom-roadmap for the longer plan.

@@ -19,8 +19,12 @@ var marker: MeshInstance3D
 var farmer: Node3D
 var sack: MeshInstance3D
 var legs: Array[Node3D] = []
-var trip := 0.0
-var travelling := false
+const GROVE := Vector3(8,0,-6)
+const STALL := MARKET + Vector3(0.9,0,0.65)
+var workers: Array[Node3D] = []
+var logs_carried: Node3D
+var grain_stack: Node3D
+var timber_stack: Node3D
 var windmill: Array[Node3D] = []
 
 func group(parent: Node3D, at: Vector3) -> Node3D:
@@ -137,14 +141,24 @@ func _ready() -> void:
 	ring.inner_radius = 1.74
 	ring.outer_radius = 1.83
 	marker = shape(self,ring,HOMES[0]+Vector3.UP*.07,"#ffdf88")
-	farmer = group(self,FIELD)
-	cone(farmer,Vector3(0,.67,0),.25,.19,.56,"#687b99")
-	cone(farmer,Vector3(0,1.09,0),.17,.17,.27,"#ddab83")
-	cone(farmer,Vector3(0,1.25,0),.31,.16,.13,"#cfaa65")
-	for x in [-.12,.12]:
-		legs.append(box(farmer,Vector3(x,.26,0),Vector3(.13,.5,.15),TIMBER))
+	for i in 3:
+		var person := group(self,Vector3.ZERO)
+		workers.append(person)
+		cone(person,Vector3(0,.67,0),.25,.19,.56,["#687b99","#b45447","#44715b"][i])
+		cone(person,Vector3(0,1.09,0),.17,.17,.27,"#ddab83")
+		cone(person,Vector3(0,1.25,0),.31,.16,.13,"#cfaa65")
+		for x in [-.12,.12]:
+			legs.append(box(person,Vector3(x,.26,0),Vector3(.13,.5,.15),TIMBER))
+	farmer = workers[0]
 	sack = cone(farmer,Vector3(.25,.68,.1),.23,.14,.42,"#d4ad6d")
-	sack.visible = false
+	logs_carried = group(workers[2], Vector3(.24,.62,0))
+	box(logs_carried,Vector3.ZERO,Vector3(.27,.26,.88),"#a97b53")
+	cone(self,GROVE + Vector3(.9,.26,0),.44,.38,.52,"#946c4a")
+	grain_stack = group(self, MARKET + Vector3(-1,0,.4))
+	timber_stack = group(self, MARKET + Vector3(1.7,0,0))
+	for i in 3:
+		cone(grain_stack,Vector3(i*.31,.22,0),.23,.13,.44,"#cfa962")
+		box(timber_stack,Vector3(0,.13+i*.22,0),Vector3(1.1,.20,.25),"#a97b53")
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 23
 	add_child(camera)
@@ -188,6 +202,12 @@ func pick(point: Vector2) -> void:
 		if hit != null and origin.distance_to(hit) < nearest:
 			nearest = origin.distance_to(hit)
 			index = i
+	for i in workers.size():
+		var bounds := AABB(workers[i].position-Vector3(.4,0,.4),Vector3(.8,1.55,.8))
+		var hit = bounds.intersects_ray(origin,ray)
+		if hit != null and origin.distance_to(hit) < nearest:
+			nearest = origin.distance_to(hit)
+			index = i
 	if index >= 0:
 		household_clicked.emit(index)
 		return
@@ -197,27 +217,38 @@ func pick(point: Vector2) -> void:
 			if sites[i].visible and ground.distance_to(PLOTS[i]) < 1.4:
 				plot_clicked.emit(i)
 
-func reset_trip() -> void:
-	travelling = false
-	farmer.position = FIELD
-	sack.visible = false
-	for leg in legs: leg.rotation.x = 0
+func walk(i: int, a: Vector3, b: Vector3, progress: float, t: float) -> void:
+	var actor := workers[i]
+	actor.position = a.lerp(b,clampf(progress,0,1))
+	var step := 0.0
+	if a != b and progress > 0 and progress < 1:
+		actor.rotation.y = atan2(b.x-a.x,b.z-a.z)
+		step = sin(t*9.0)
+		actor.position.y += absf(step)*.045
+	legs[i*2].rotation.x = step*.45
+	legs[i*2+1].rotation.x = -step*.45
 
-func start_trip() -> void:
-	trip = 0
-	travelling = true
-	sack.visible = true
-
-func _process(delta: float) -> void:
-	for rotor in windmill:
-		if rotor.is_visible_in_tree(): rotor.rotate_z(delta*.6)
-	if not travelling: return
-	trip = minf(1,trip+delta/6.0)
-	var progress := 1.0-absf(2*trip-1)
-	farmer.position = FIELD.lerp(MARKET,progress)
-	farmer.position.y += absf(sin(trip*PI*32))*.045
-	farmer.rotation.y = PI*.5 if trip < .5 else -PI*.5
-	sack.visible = trip < .5
-	legs[0].rotation.x = sin(trip*PI*32)*.48
-	legs[1].rotation.x = -legs[0].rotation.x
-	if trip >= 1: reset_trip()
+func show_routines(t: float, cargo: int, wood: int, market_grain: int, market_wood: int) -> void:
+	var landing := Vector3(8.7,0,3.8)
+	var door := Vector3(2,0,-2.7)
+	if t < 12:
+		walk(0,FIELD,MARKET,(t-4)/8,t)
+	else:
+		walk(0,MARKET,FIELD,(t-12)/8,t)
+	if t < 20:
+		walk(1,door,STALL,t/4,t)
+	else:
+		walk(1,STALL,door,(t-20)/4,t)
+	if t < 12:
+		walk(2,GROVE,landing,(t-8)/4,t)
+	elif t < 16:
+		walk(2,landing,MARKET+Vector3(.4,0,.5),(t-12)/4,t)
+	elif t < 20:
+		walk(2,MARKET+Vector3(.4,0,.5),landing,(t-16)/4,t)
+	else:
+		walk(2,landing,GROVE,(t-20)/4,t)
+	sack.visible = cargo > 0
+	logs_carried.visible = wood > 0
+	grain_stack.visible = market_grain > 0
+	timber_stack.visible = market_wood > 0
+	for rotor in windmill: rotor.rotation.z = t*TAU/8

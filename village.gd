@@ -5,8 +5,13 @@ const NAMES := ["Alder", "Reed", "Moss"]
 const PEOPLE := ["Mara and Oren", "Edith and Finn", "Ada and Wren"]
 const CREAM := Color("#f6e8c8")
 
-var state := {"day": 0, "treasury": 0, "grain": 0, "purse": 0, "reserve": 0,
-	"barn": false, "plot": -1, "ruling": "Pending", "last": "Advance a day to bring the first harvest to market."}
+const INITIAL := {"day": 0, "treasury": 0, "grain": 0, "purse": 0, "reserve": 0,
+	"barn": false, "plot": -1, "ruling": "Pending", "last": "Waiting for the first harvest.",
+	"time": 0.0, "paused": false, "speed": 1, "cargo": 0, "wood": 0, "stock_grain": 0, "stock_wood": 0,
+	"reed": 18, "moss": 8, "reed_last": "No orders dispatched yet.", "moss_last": "No timber delivered yet."}
+var state: Dictionary = INITIAL.duplicate()
+var clock_button: Button
+var speed_button: Button
 var hamlet := preload("res://hamlet.gd").new()
 var selected := 0
 var placing := false
@@ -60,14 +65,15 @@ func _ready() -> void:
 	for i in NAMES.size():
 		button(NAMES[i], 735 + 113*i, 145, 105, inspect.bind(i))
 	family = label_at(self, "", Vector2(735, 196), 340, 17)
-	label_at(self, "Last harvest", Vector2(735, 315), 340, 23)
-	ledger = label_at(self, "", Vector2(735, 353), 340, 17)
-	build = button("Place public mill · 36 copper", 735, 454, 338, start_build)
+	label_at(self, "Last transaction", Vector2(735, 337), 340, 23)
+	ledger = label_at(self, "", Vector2(735, 372), 340, 17)
+	build = button("Place public mill · 36 copper", 735, 465, 338, start_build)
 	label_at(self, "Petition · seed for the Alders", Vector2(735, 513), 340, 20)
 	label_at(self, "Grant 30 grain for a larger daily crop.", Vector2(735, 547), 340, 16)
 	grant = button("Grant seed", 735, 580, 164, rule.bind(true))
 	decline = button("Decline", 909, 580, 164, rule.bind(false))
-	button("Advance one day", 535, 36, 172, advance)
+	clock_button = button("Pause", 470, 21, 100, toggle_clock)
+	speed_button = button("1×", 580, 21, 70, cycle_speed)
 	button("Save", 884, 37, 88, save_game)
 	button("Load", 982, 37, 91, load_game)
 	notice = label_at(self, "", Vector2(26, 677), 1048, 17)
@@ -84,12 +90,40 @@ func inspect(index: int) -> void:
 	refresh()
 
 func refresh(message := "") -> void:
-	stats.text = "Day %d     Treasury  %s     Stores  %d grain" % [state.day, money(state.treasury), state.grain]
-	var property: String = ["Cottage and farm", "Cottage and market", "Riverside cottage"][selected]
-	if selected == 0 and state.barn:
-		property += " and barn (84 copper from harvest sales)"
-	family.text = "%s household · %s\n%s\nPurse  %s     Grain  %d" % [NAMES[selected], PEOPLE[selected], property, money(state.purse if selected == 0 else [0, 18, 8][selected]), state.reserve if selected == 0 else 0]
-	ledger.text = state.last
+	var t := float(state.time)
+	var minutes := 360 + floori(t*35)
+	stats.text = "Day %d   %02d:%02d     Treasury  %s     Stores  %d grain" % [state.day+1, floori(minutes/60.0), minutes%60, money(state.treasury), state.grain]
+	clock_button.text = "Play" if state.paused else "Pause"
+	speed_button.text = "%d×" % state.speed
+	var activity: String
+	var stock: String
+	var purse: int
+	match selected:
+		0:
+			activity = "Harvesting the field"
+			if t >= 4 and t < 12: activity = "Carrying %d grain to market" % state.cargo
+			elif t >= 12 and t < 20: activity = "Walking back to the field"
+			elif t >= 20: activity = "Waiting for the morning harvest"
+			stock = "%d grain reserved%s" % [state.reserve," · owns barn" if state.barn else ""]
+			purse = state.purse
+			ledger.text = state.last
+		1:
+			activity = "Opening the market"
+			if t >= 4 and t < 12: activity = "Waiting for Oren’s grain"
+			elif t >= 12 and t < 16: activity = "Waiting for Ada’s timber"
+			elif t >= 16 and t < 20: activity = "Packing the merchant order"
+			elif t >= 20: activity = "Closing up and heading home"
+			stock = "Stall stock · %d grain, %d timber" % [state.stock_grain,state.stock_wood]
+			purse = state.reed
+			ledger.text = state.reed_last
+		2:
+			activity = "Cutting timber in the grove"
+			if t >= 8 and t < 16: activity = "Carrying %d timber to market" % state.wood
+			elif t >= 16: activity = "Returning to the grove"
+			stock = "%d cut timber on hand" % state.wood
+			purse = state.moss
+			ledger.text = state.moss_last
+	family.text = "%s household · %s\n%s · %s\n%s\nPurse  %s" % [NAMES[selected], PEOPLE[selected], ["Oren","Edith","Ada"][selected],activity,stock,money(purse)]
 	build.disabled = state.plot >= 0 or state.treasury < 36
 	grant.disabled = state.ruling != "Pending" or state.grain < 30
 	decline.disabled = state.ruling != "Pending"
@@ -100,29 +134,72 @@ func refresh(message := "") -> void:
 	if not message.is_empty():
 		notice.text = message
 	hamlet.update_village(selected,state.barn,state.plot,placing)
+	show_workers()
 
-func advance() -> void:
-	hamlet.start_trip()
-	state.day += 1
-	var crop := 100
-	if state.ruling == "Granted":
-		crop += 50
-	if state.plot >= 0:
-		crop += 50
-	var sold := roundi(crop*0.60)
-	var tribute := roundi(crop*0.30)
-	var tax := roundi(sold*0.30)
-	state.reserve += crop-sold-tribute
-	state.grain += tribute
-	state.purse += sold-tax
-	state.treasury += tax
-	state.last = "%d grain harvested · %d sold for %d copper. The Alders kept %d grain and %d copper. Your share was %d grain and %d copper." % [crop,sold,sold,crop-sold-tribute,sold-tax,tribute,tax]
-	var message := "Market day complete."
-	if not state.barn and state.purse >= 84:
-		state.purse -= 84
-		state.barn = true
-		message = "The Alders spent 84 copper from their harvests to build a barn beside the farm."
-	refresh(message)
+func toggle_clock() -> void:
+	state.paused = not state.paused
+	refresh()
+
+func cycle_speed() -> void:
+	state.speed = 1 if state.speed == 4 else state.speed * 2
+	refresh()
+
+func _process(delta: float) -> void:
+	if not state.paused:
+		tick(delta * state.speed)
+
+func tick(seconds: float) -> void:
+	var before: float = state.time
+	var after := before + seconds
+	while after >= 24:
+		process_interval(before,24)
+		state.day += 1
+		after -= 24
+		before = 0
+	process_interval(before,after)
+	state.time = after
+	if floori(before*35) != floori(after*35) or after < seconds:
+		refresh()
+	show_workers()
+
+func show_workers() -> void:
+	hamlet.show_routines(state.time,state.cargo,state.wood,state.stock_grain,state.stock_wood)
+
+func process_interval(before: float, after: float) -> void:
+	if before < 4 and after >= 4:
+		var crop := 100
+		if state.ruling == "Granted": crop += 50
+		if state.plot >= 0: crop += 50
+		state.cargo = roundi(crop*.6)
+		var tribute := roundi(crop*.3)
+		state.grain += tribute
+		state.reserve += crop-tribute-state.cargo
+	if before < 8 and after >= 8:
+		state.wood = 6
+	if before < 12 and after >= 12:
+		var sold: int = state.cargo
+		var tax := roundi(sold*.3)
+		state.treasury += tax
+		state.purse += sold-tax
+		state.stock_grain += sold
+		state.cargo = 0
+		state.last = "Day %d · Delivered %d grain. Earned %dc after %dc crown tax." % [state.day+1,sold,sold-tax,tax]
+		if not state.barn and state.purse >= 84:
+			state.barn = true
+			state.purse -= 84
+			state.last += " Built barn for 84c."
+	if before < 16 and after >= 16:
+		var payment: int = state.wood*2
+		state.moss += payment
+		state.stock_wood += state.wood
+		state.moss_last = "Day %d · Delivered %d timber for %dc to the merchant order." % [state.day+1,state.wood,payment]
+		state.wood = 0
+	if before < 20 and after >= 20:
+		var fee := ceili((state.stock_grain + state.stock_wood)/10.0)
+		state.reed += fee
+		state.reed_last = "Day %d · Dispatched %d grain and %d timber. Merchant paid %dc handling." % [state.day+1,state.stock_grain,state.stock_wood,fee]
+		state.stock_grain = 0
+		state.stock_wood = 0
 
 func rule(approved: bool) -> void:
 	if state.ruling != "Pending" or (approved and state.grain < 30):
@@ -154,10 +231,10 @@ func load_game() -> void:
 		refresh("No readable save found.")
 		return
 	var saved = file.get_value("village","state",null)
-	if not saved is Dictionary or not saved.has_all(state.keys()):
+	if not saved is Dictionary or not saved.has_all(["day","treasury","grain","purse","reserve","barn","plot","ruling","last"]):
 		refresh("This save could not be read.")
 		return
-	hamlet.reset_trip()
-	state = saved
+	state = INITIAL.duplicate()
+	state.merge(saved,true)
 	placing = false
 	refresh("Saved village restored.")
