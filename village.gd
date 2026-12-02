@@ -28,6 +28,24 @@ var grant: Button
 var decline: Button
 var notice: Label
 
+var heading := SystemFont.new()
+
+func paper(at: Vector2, dimensions: Vector2, tone: Color) -> void:
+	var panel := ColorRect.new()
+	panel.position = at
+	panel.size = dimensions
+	panel.color = tone
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+
+func button_skin(fill: String, edge: String) -> StyleBoxFlat:
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color(fill)
+	skin.border_color = Color(edge)
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(3)
+	return skin
+
 func label_at(parent: Node, words: String, pos: Vector2, width: int, font_size: int) -> Label:
 	var item := Label.new()
 	item.text = words
@@ -35,7 +53,8 @@ func label_at(parent: Node, words: String, pos: Vector2, width: int, font_size: 
 	item.size.x = width
 	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	item.add_theme_font_size_override("font_size", font_size)
-	item.modulate = CREAM
+	item.modulate = Color("#443c30") if pos.x >= 890 and pos.y >= 95 else CREAM
+	if font_size >= 20: item.add_theme_font_override("font",heading)
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(item)
 	return item
@@ -45,13 +64,25 @@ func button(words: String, x: int, y: int, width: int, action: Callable) -> Butt
 	item.text = words
 	item.position = Vector2(x, y)
 	item.size = Vector2(width, 38)
+	item.add_theme_stylebox_override("normal",button_skin("#445449","#75816c"))
+	item.add_theme_stylebox_override("hover",button_skin("#596a57","#a49e78"))
+	item.add_theme_stylebox_override("pressed",button_skin("#34453d","#c0ae81"))
+	item.add_theme_stylebox_override("disabled",button_skin("#d4c6a9","#c2b499"))
+	item.add_theme_color_override("font_disabled_color",Color("#675f51"))
+	item.add_theme_color_override("font_color",CREAM)
 	item.pressed.connect(action)
 	add_child(item)
 	return item
 
 func _ready() -> void:
+	heading.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
+	paper(Vector2(15,100),Vector2(874,543),Color("#a69573"))
+	paper(Vector2(895,94),Vector2(350,555),Color("#e9ddc0"))
+	paper(Vector2(909,328),Vector2(322,1),Color("#c1b292"))
+	paper(Vector2(909,452),Vector2(322,1),Color("#c1b292"))
 	var view := SubViewport.new()
-	view.size = Vector2i(700,537)
+	view.msaa_3d = Viewport.MSAA_2X
+	view.size = Vector2i(870,537)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(view)
 	view.add_child(hamlet)
@@ -67,25 +98,25 @@ func _ready() -> void:
 	label_at(self,"Wheel  zoom     •     Right drag  orbit     •     Middle drag  pan", Vector2(23,645),690,15)
 	label_at(self, "Alderford", Vector2(26, 10), 320, 38)
 	stats = label_at(self, "", Vector2(26, 63), 800, 18)
-	label_at(self, "Household register", Vector2(735, 97), 345, 25)
+	label_at(self, "Household register", Vector2(905, 97), 345, 25)
 	for i in NAMES.size():
-		button(NAMES[i], 735 + 113*i, 145, 105, inspect.bind(i))
-	family = label_at(self, "", Vector2(735, 196), 340, 17)
-	ledger_title = label_at(self, "Last transaction", Vector2(735, 337), 340, 23)
-	ledger = label_at(self, "", Vector2(735, 372), 340, 17)
+		button(NAMES[i], 905 + 111*i, 145, 105, inspect.bind(i))
+	family = label_at(self, "", Vector2(905, 196), 328, 16)
+	ledger_title = label_at(self, "Last transaction", Vector2(905, 337), 340, 23)
+	ledger = label_at(self, "", Vector2(905, 372), 328, 16)
 	for i in WORKS.size():
-		var choice := button(WORKS[i],735+i*113,465,108,start_build.bind(WORKS[i]))
+		var choice := button(WORKS[i],905+i*111,465,108,start_build.bind(WORKS[i]))
 		choice.tooltip_text = "36 copper · " + effect(WORKS[i])
 		build_buttons.append(choice)
-	label_at(self, "Petition · seed for the Alders", Vector2(735, 513), 340, 20)
-	label_at(self, "Grant 30 grain for a larger daily crop.", Vector2(735, 547), 340, 16)
-	grant = button("Grant seed", 735, 580, 164, rule.bind(true))
-	decline = button("Decline", 909, 580, 164, rule.bind(false))
+	label_at(self, "Petition · seed for the Alders", Vector2(905, 513), 340, 20)
+	label_at(self, "Grant 30 grain for a larger daily crop.", Vector2(905, 547), 328, 16)
+	grant = button("Grant seed", 905, 580, 164, rule.bind(true))
+	decline = button("Decline", 1077, 580, 164, rule.bind(false))
 	clock_button = button("Pause", 470, 21, 100, toggle_clock)
 	speed_button = button("1×", 580, 21, 70, cycle_speed)
-	button("Save", 884, 37, 88, save_game)
-	button("Load", 982, 37, 91, load_game)
-	notice = label_at(self, "", Vector2(26, 677), 1048, 17)
+	button("Save", 1054, 37, 88, save_game)
+	button("Load", 1152, 37, 91, load_game)
+	notice = label_at(self, "", Vector2(26, 677), 1210, 17)
 	if FileAccess.file_exists(SAVE):
 		load_game()
 	else:

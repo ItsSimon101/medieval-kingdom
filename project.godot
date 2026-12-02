@@ -3,8 +3,10 @@ config_version=5
 config/name="Alderford"
 run/main_scene="res://village.tscn"
 [display]
-window/size/viewport_width=1100
+window/size/viewport_width=1260
 window/size/viewport_height=730
+window/size/window_width_override=1134
+window/size/window_height_override=657
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 [rendering]

@@ -6,6 +6,12 @@ Click a moving worker, cottage or family name to see that household’s current 
 
 Oren Alder harvests the field, puts 30% of its grain into crown stores, reserves 10% at home and carries the rest to market. Visiting merchants pay one copper per grain on delivery, with 30% of that payment going to the crown. Ada Moss cuts six timber per day and earns two copper per timber on delivery. Edith Reed runs the stall, holds the goods for the merchants, then earns one copper per ten units (rounded up) when the order ships. Thirty copper make a silver and thirty silver a gold.
 
+## Village art
+
+![Alderford with the completed public works](art/alderford.jpg)
+
+Art preview rendered in Blender from the playable village meshes. The granary, timber yard, mill and barn are shown together. A fresh game starts with its original households and open building sites.
+
 ## Construction & ownership
 
 A fresh village starts with 36 copper. Choose a granary, timber yard or mill, then click an open gold site. Each costs 36 copper. Choose the same project again to cancel placement. Taxes can finance the other projects later. Click a completed public building or private barn to inspect its ownership, funding and effect.

@@ -67,52 +67,51 @@ func beam(parent: Node3D, a: Vector3, b: Vector3, width: float, color: String) -
 	var node := box(parent,(a+b)/2,Vector3(width,a.distance_to(b),width),color)
 	node.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
 
-func cottage(at: Vector3, roof: String, factor := 1.0) -> Node3D:
-	var house := group(self,at)
-	house.scale = Vector3.ONE*factor
-	box(house,Vector3(0,0.75,0),Vector3(2.5,1.5,1.9),"#e2c491")
-	var gable := PrismMesh.new()
-	gable.left_to_right = 0.47
-	gable.size = Vector3(3.05,1.25,2.4)
-	shape(house,gable,Vector3(0,2.05,0),roof)
-	box(house,Vector3(.86,2.24,-.42),Vector3(.35,1.3,.42),"#997f6b")
-	for x in [-1.17,0.14,1.17]:
-		box(house,Vector3(x,.75,.96),Vector3(.105,1.5,.1),TIMBER)
-	box(house,Vector3(0,1.38,.98),Vector3(2.5,.13,.1),TIMBER)
-	box(house,Vector3(-.57,.52,.98),Vector3(.55,1.04,.12),TIMBER)
-	box(house,Vector3(.67,.87,.98),Vector3(.48,.53,.13),"#ffd27f")
-	for i in 3:
-		box(house,Vector3(-1.43,.13+.21*i,0),Vector3(.35,.2,1.1),"#966b46")
-	return house
+const Architecture := preload("res://architecture.gd")
+const Landscape := preload("res://countryside.gd")
+const Villagers := preload("res://villagers.gd")
+var library := {}
+var homes: Array[MeshInstance3D] = []
+var pick_faces := {}
+var landscape := Landscape.new(128)
+var route_cache := {}
+var structures := []
+
+func attach(parent: Node3D, at: Vector3, mesh: Mesh) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	parent.add_child(piece)
+	piece.position = at
+	return piece
+
+func building(kind: String, at: Vector3) -> MeshInstance3D:
+	if not library.has(kind):
+		library[kind] = Architecture.new().create(kind)
+	return attach(self,at,library[kind])
 
 func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#b4caca")
+	env.background_color = Color("#d6d5b9")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#ffedda")
+	env.ambient_light_color = Color("#d5def0")
 	env.ambient_light_energy = .66
 	var sky := WorldEnvironment.new()
 	sky.environment = env
 	add_child(sky)
 	var sun := DirectionalLight3D.new()
 	add_child(sun)
-	sun.rotation_degrees = Vector3(-52,-36,0)
-	sun.light_energy = 1.12
+	sun.rotation_degrees = Vector3(-39,-38,0)
+	sun.light_color = Color("#ffe4bb")
+	sun.light_energy = 1.17
 	sun.shadow_enabled = true
-	box(self,Vector3(0,-.55,0),Vector3(34,1,25),"#98aa70")
-	box(self,Vector3(11.6,-.015,0),Vector3(3.6,.1,25),"#689d9e")
-	for i in 26:
-		box(self,Vector3(10.2+fmod(i*1.71,2.7),.045,-12+i*.95),Vector3(.42,.012,.06),"#b5d3c3")
-	for i in 10:
-		box(self,Vector3(9.55+i*.45,.18,0),Vector3(.42,.28,1.35),"#a07e57")
-	box(self,Vector3(1,.012,3.8),Vector3(18,.045,1.1),"#ccb28a")
-	box(self,Vector3(2,.012,-.2),Vector3(1.0,.045,8),"#ccb28a")
-	cottage(HOMES[0],"#ae6541")
-	cottage(HOMES[1],"#685c55")
-	cottage(HOMES[2],"#92764c")
-	cottage(Vector3(-3.2,0,-5),"#685563",1.48)
-	barn = cottage(Vector3(-8.8,0,-2.5),"#8c503e",.82)
+	attach(self,Vector3.ZERO,landscape.create())
+	for i in HOMES.size():
+		var home := building(["farm","merchant","forester"][i],HOMES[i])
+		home.position.y = landscape.level(home.position.x,home.position.z) + .075
+		homes.append(home)
+	building("manor",Vector3(-3.2,landscape.level(-3.2,-5),-5))
+	barn = building("barn",Vector3(-8.8,.01,-2.5))
 	scaffold = group(self,barn.position)
 	for x in [-1,1]:
 		for z in [-.8,.8]:
@@ -120,48 +119,20 @@ func _ready() -> void:
 		beam(scaffold,Vector3(x,.3,-.8),Vector3(x,1.3,.8),.13,TIMBER)
 	box(scaffold,Vector3(0,1.2,.8),Vector3(2.2,.12,.12),TIMBER)
 	for i in PLOTS.size():
-		var granary := group(self,PLOTS[i])
-		for x in [-.85,.85]:
-			cone(granary,Vector3(x,.35,0),.35,.28,.7,"#938776")
-			cone(granary,Vector3(x,1.26,0),.85,.85,1.75,"#bd9259")
-			cone(granary,Vector3(x,2.38,0),1.04,.04,.65,"#935b42")
-			cone(granary,Vector3(x,1.06,0),.87,.87,.10,TIMBER)
-		granaries.append(granary)
-		var yard := group(self,PLOTS[i])
-		for j in 6:
-			var log_piece := cone(yard,Vector3(-.5+j%3*.38,.24+floori(j/3.0)*.35,0),.22,.22,1.9,"#987049")
-			log_piece.rotation.x = PI/2
-		for x in [-1.15,1.15]:
-			box(yard,Vector3(x,.86,-.55),Vector3(.14,1.72,.14),TIMBER)
-		box(yard,Vector3(0,1.75,-.55),Vector3(2.65,.18,1.5),"#637969")
-		yards.append(yard)
-		var mill := cottage(PLOTS[i],"#685f57",.9)
-		var rotor := group(mill,Vector3(0,2.0,1.32))
+		granaries.append(building("granary",PLOTS[i]))
+		yards.append(building("yard",PLOTS[i]))
+		var mill := building("mill",PLOTS[i])
+		var rotor := group(mill,Vector3(0,2.25,1.05))
 		for j in 4:
 			var blade := group(rotor,Vector3.ZERO)
 			blade.rotation.z = j*PI/2
-			box(blade,Vector3(.1,.65,0),Vector3(.25,1.14,.08),"#eee1ac")
+			box(blade,Vector3(0,.74,0),Vector3(.08,1.5,.085),TIMBER)
+			for k in 5:
+				box(blade,Vector3(.13,.55+.19*k,0),Vector3(.33,.145,.045),"#e2cb98")
 		windmill.append(rotor)
 		mills.append(mill)
 		sites.append(cone(self,PLOTS[i]+Vector3.UP*.1,1.25,1.25,.18,"#ffe083"))
-	for i in 18:
-		var x := -14.0+fmod(i*5.2,28.0)
-		if x > 9.0 and x < 14.0: continue
-		var p := Vector3(x,0,-10.0+fmod(i*1.4,2.7))
-		var h := 2.2+fmod(i*.81,1.4)
-		cone(self,p+Vector3.UP*.6,.2,.16,1.2,TIMBER)
-		cone(self,p+Vector3.UP*(.85+h/2),1.1,0,h,"#53745a")
-	for i in 7:
-		box(self,Vector3(-9+i*.42,.14,5.75),Vector3(.24,.34,2.3),"#dfb15d")
-	var stall := group(self,MARKET-Vector3(0,0,.8))
-	box(stall,Vector3(0,.6,0),Vector3(2.5,1.1,1),"#996746")
-	for x in [-1.15,1.15]:
-		beam(stall,Vector3(x,0,0),Vector3(x,2,0),.12,TIMBER)
-	for i in 7:
-		var panel := box(stall,Vector3(-1.32+i*.44,1.85,0),Vector3(.44,.12,1.7),"#b65e48" if i%2==0 else "#f0d7a1")
-		panel.rotation.x = .16
-	for i in 5:
-		cone(stall,Vector3(-.75+i*.36,1.24,0),.17,.09,.26,"#bca065")
+	building("market",MARKET-Vector3(0,0,.8))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 1.74
 	ring.outer_radius = 1.83
@@ -169,11 +140,12 @@ func _ready() -> void:
 	for i in 3:
 		var person := group(self,Vector3.ZERO)
 		workers.append(person)
-		cone(person,Vector3(0,.67,0),.25,.19,.56,["#687b99","#b45447","#44715b"][i])
-		cone(person,Vector3(0,1.09,0),.17,.17,.27,"#ddab83")
-		cone(person,Vector3(0,1.25,0),.31,.16,.13,"#cfaa65")
-		for x in [-.12,.12]:
-			legs.append(box(person,Vector3(x,.26,0),Vector3(.13,.5,.15),TIMBER))
+		attach(person,Vector3.ZERO,Villagers.new().create(i))
+		for x in [-.11,.11]:
+			var leg := group(person,Vector3(x,.41,0))
+			box(leg,Vector3(0,-.17,0),Vector3(.12,.33,.13),"#6a584a")
+			box(leg,Vector3(0,-.37,.028),Vector3(.14,.115,.22),"#604a37")
+			legs.append(leg)
 	farmer = workers[0]
 	sack = cone(farmer,Vector3(.25,.68,.1),.23,.14,.42,"#d4ad6d")
 	logs_carried = group(workers[2], Vector3(.24,.62,0))
@@ -185,16 +157,20 @@ func _ready() -> void:
 		cone(grain_stack,Vector3(i*.31,.22,0),.23,.13,.44,"#cfa962")
 		box(timber_stack,Vector3(0,.13+i*.22,0),Vector3(1.1,.20,.25),"#a97b53")
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 23
+	camera.size = 19.5
 	add_child(camera)
 	camera.current = true
 	aim()
 
 func aim() -> void:
-	camera.position = focus + Vector3(sin(yaw)*24,20,cos(yaw)*24)
+	camera.position = focus + Vector3(sin(yaw)*24,17,cos(yaw)*24)
 	camera.look_at(focus)
 
 func update_village(index: int, state: Dictionary, project: String, inspected: String) -> void:
+	var occupied := [state.granary,state.yard,state.plot,state.barn,state.commission]
+	if occupied != structures:
+		structures = occupied
+		route_cache.clear()
 	marker.position = HOMES[index]+Vector3.UP*.07
 	barn.visible = state.barn
 	scaffold.visible = state.commission
@@ -222,16 +198,27 @@ func handle(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: camera.size = minf(32,camera.size+1.6)
 			MOUSE_BUTTON_LEFT: pick(event.position)
 
+func hit_distance(model: MeshInstance3D, origin: Vector3, ray: Vector3) -> float:
+	var local_origin := model.to_local(origin)
+	var local_ray := model.global_basis.inverse()*ray
+	if model.mesh.get_aabb().intersects_ray(local_origin,local_ray) == null: return INF
+	if not pick_faces.has(model.mesh): pick_faces[model.mesh] = model.mesh.get_faces()
+	var faces: PackedVector3Array = pick_faces[model.mesh]
+	var distance := INF
+	for i in range(0,faces.size(),3):
+		var hit = Geometry3D.ray_intersects_triangle(local_origin,local_ray,faces[i],faces[i+1],faces[i+2])
+		if hit != null: distance = minf(distance,origin.distance_to(model.to_global(hit)))
+	return distance
+
 func pick(point: Vector2) -> void:
 	var origin := camera.project_ray_origin(point)
 	var ray := camera.project_ray_normal(point)
 	var nearest := INF
 	var index := -1
 	for i in HOMES.size():
-		var bounds := AABB(HOMES[i]-Vector3(1.5,0,1.2),Vector3(3,2.7,2.4))
-		var hit = bounds.intersects_ray(origin,ray)
-		if hit != null and origin.distance_to(hit) < nearest:
-			nearest = origin.distance_to(hit)
+		var distance := hit_distance(homes[i],origin,ray)
+		if distance < nearest:
+			nearest = distance
 			index = i
 	for i in workers.size():
 		var bounds := AABB(workers[i].position-Vector3(.4,0,.4),Vector3(.8,1.55,.8))
@@ -242,10 +229,9 @@ func pick(point: Vector2) -> void:
 	var property := ""
 	for building in [barn] + mills + granaries + yards:
 		if not building.visible: continue
-		var bounds := AABB(Vector3(building.position)-Vector3(1.45,0,1.12),Vector3(2.9,2.45,2.24))
-		var hit = bounds.intersects_ray(origin,ray)
-		if hit != null and origin.distance_to(hit) < nearest:
-			nearest = origin.distance_to(hit)
+		var distance := hit_distance(building,origin,ray)
+		if distance < nearest:
+			nearest = distance
 			if building == barn: property = "Barn"
 			elif building in mills: property = "Mill"
 			elif building in yards: property = "Timber yard"
@@ -262,12 +248,56 @@ func pick(point: Vector2) -> void:
 			if sites[i].visible and ground.distance_to(PLOTS[i]) < 1.4:
 				plot_clicked.emit(i)
 
+# Workers take the shortest clear route around solid walls. Roof overhangs
+# and stall awnings can be walked under. Reuse routes until construction changes.
+func walk_path(a: Vector3,b: Vector3) -> Curve3D:
+	var key := [a,b]
+	if route_cache.has(key): return route_cache[key]
+	var walls: Array[Rect2] = []
+	for i in HOMES.size():
+		var extent: Vector2 = [Vector2(1.63,1.05),Vector2(1.20,1.0),Vector2(1.25,.93)][i]
+		walls.append(Rect2(Vector2(HOMES[i].x,HOMES[i].z)-extent,extent*2))
+	walls.append(Rect2(-4.95,-6.4,3.55,2.77))
+	walls.append(Rect2(1.57,1.40,2.87,1.55))
+	for i in PLOTS.size():
+		if i in structures.slice(0,3):
+			walls.append(Rect2(PLOTS[i].x-1.23,PLOTS[i].z-.94,2.46,1.88))
+	if barn.visible or scaffold.visible: walls.append(Rect2(-10.48,-3.62,3.36,2.24))
+	var points: Array[Vector2] = [Vector2(a.x,a.z),Vector2(b.x,b.z)]
+	for wall in walls:
+		var outer := wall.grow(.09)
+		points.append_array([outer.position,outer.end,Vector2(outer.end.x,outer.position.y),Vector2(outer.position.x,outer.end.y)])
+	var graph := AStar2D.new()
+	for i in points.size(): graph.add_point(i,points[i])
+	for i in points.size():
+		for j in i:
+			var clear := true
+			for wall in walls:
+				# Use the horizontal slab as a box for the engine's segment test.
+				var slab := AABB(Vector3(wall.position.x,-1,wall.position.y),Vector3(wall.size.x,2,wall.size.y))
+				if slab.intersects_segment(Vector3(points[i].x,0,points[i].y),Vector3(points[j].x,0,points[j].y)) != null:
+					clear = false
+					break
+			if clear: graph.connect_points(i,j)
+	var path := Curve3D.new()
+	for pt in graph.get_point_path(0,1): path.add_point(Vector3(pt.x,0,pt.y))
+	if path.point_count<2:
+		path.clear_points()
+		path.add_point(a)
+		path.add_point(b)
+	route_cache[key] = path
+	return path
+
 func walk(i: int, a: Vector3, b: Vector3, progress: float, t: float) -> void:
 	var actor := workers[i]
-	actor.position = a.lerp(b,clampf(progress,0,1))
+	var path := walk_path(a,b)
+	var distance := clampf(progress,0,1)*path.get_baked_length()
+	actor.position = path.sample_baked(distance)
+	actor.position.y = maxf(0,landscape.level(actor.position.x,actor.position.z))
 	var step := 0.0
 	if a != b and progress > 0 and progress < 1:
-		actor.rotation.y = atan2(b.x-a.x,b.z-a.z)
+		var ahead := path.sample_baked(minf(distance+.04,path.get_baked_length()))
+		actor.rotation.y = atan2(ahead.x-actor.position.x,ahead.z-actor.position.z)
 		step = sin(t*9.0)
 		actor.position.y += absf(step)*.045
 	legs[i*2].rotation.x = step*.45
