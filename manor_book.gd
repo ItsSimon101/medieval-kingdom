@@ -40,7 +40,7 @@ func setup(host) -> void:
 	subhead.add_theme_color_override("font_color",Color("#514b38"))
 	var tabs:=HBoxContainer.new()
 	layout.add_child(tabs)
-	for name_ in ["Council","Families","Deeds","Chronicle","Eastbank"]:
+	for name_ in ["Council","Families","Deeds","Chronicle","Eastbank","Ward"]:
 		action(tabs,name_,open_page.bind(name_))
 	layout.add_child(HSeparator.new())
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -90,6 +90,7 @@ func draw_page() -> void:
 	subhead.text="%s     •     Popularity %d / 100     •     Crown %dc     •     %d grain" % [Manor.date(s),s.manor.approval,s.treasury,s.grain]
 	match page:
 		"Eastbank": census(s.city)
+		"Ward": ward(s)
 		"Council":
 			if Manor.available(s):
 				var i: int=s.manor.case
@@ -170,3 +171,42 @@ func census(c: Dictionary) -> void:
 		action(content,"%s · age %d · %s" % [p.name,City.age(c,p),"Child" if p.job<0 else City.JOBS[p.job]],select_person.bind(p.id))
 	line(content,"City chronicle",23)
 	for event in c.news: line(content,event,16)
+
+func ward(s: Dictionary) -> void:
+	var c: Dictionary=s.city
+	var w: Dictionary=c.ward
+	line(content,"Eastbank ward meeting",26)
+	if w.last_market<0: line(content,"The first meal count comes in at market close.")
+	else: line(content,"Last market · %d missed supper · %d ate at the common bakehouse" % [w.missed,w.served])
+	line(content,"The common bakehouse",22)
+	if w.open:
+		line(content,"Open beside the workshops. Each resident who misses a market loaf can eat here for one grain from the exchange. Meals served so far: %d." % w.total_served)
+	else:
+		var price:int=City.OVEN_COST-w.pledged
+		line(content,"Residents have pledged %dc of 96c. When neighbours miss supper, workers with savings contribute. The oven needs 6 timber and 4 stone." % w.pledged)
+		action(content,"Pay the balance · %dc" % price,open_oven).disabled=s.treasury<price or c.stock[2]<6 or c.stock[3]<4
+	line(content,"A first home",22)
+	var id:=City.applicant(c)
+	if id>=0:
+		var p: Dictionary=c.people[id]
+		line(content,"%s has %dc saved and shares home %d with %d other residents. An 18c crown grant covers the gap on a deed." % [p.name,p.cash,p.home+1,City.occupancy(c)[p.home]-1])
+		action(content,"Grant 18c toward the purchase",award_land.bind(id)).disabled=s.treasury<City.LAND_GRANT
+	elif c.day-w.last_grant<7:line(content,"The next land grant opens on day %d." % (w.last_grant+8))
+	else:line(content,"No applicant currently needs an 18c grant to complete an available purchase.")
+	line(content,"Household extensions · %d" % w.annexes.size(),22)
+	line(content,"Owners who share a home with at least five others can pay for a new wing, raising room for family growth from seven to ten.")
+	line(content,"Exchange stores",22)
+	for j in City.JOBS.size():
+		line(content,"%s · %d in store / %d wanted · %d workers" % [City.GOODS[j].capitalize(),c.stock[j],ceili(City.target(c,j)),c.jobs[j]],16)
+
+func open_oven() -> void:
+	if City.commission_oven(village.state):
+		village.hamlet.east.bakehouse.show()
+		village.refresh(village.state.city.news[0])
+	draw_page()
+
+func award_land(id: int) -> void:
+	if City.grant_land(village.state,id):
+		village.census_day=-1
+		village.refresh(village.state.city.news[0])
+	draw_page()

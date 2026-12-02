@@ -10,6 +10,8 @@ var paths := {}
 var positions := {}
 var owners := {}
 var fair_tower: Node3D
+var bakehouse: Node3D
+var annexes := {}
 var last_rank := -1
 
 func setup(world) -> void:
@@ -56,6 +58,12 @@ func setup(world) -> void:
 	fair_tower=h.building("manor",Vector3(45,0,13))
 	fair_tower.position.y=h.landscape.level(45,13)
 	fair_tower.visible=false
+	bakehouse=h.building("merchant",Vector3(19.5,0,32.6))
+	var oven=h.group(bakehouse,Vector3(1.05,0,.4))
+	h.cone(oven,Vector3(0,.39,0),.66,.47,.78,"#a27961")
+	h.cone(oven,Vector3(.1,1.08,-.12),.20,.17,.80,"#976e58")
+	h.box(oven,Vector3(0,.34,.52),Vector3(.42,.36,.10),"#44362f")
+	bakehouse.hide()
 	for i in 7:
 		var art=People.new()
 		art.create(i%3)
@@ -81,6 +89,17 @@ func sync(c: Dictionary) -> void:
 			model.position.y=h.landscape.level(p.x,p.z)
 			model.scale=Vector3.ONE*(.83+float(i%3)*.06)
 			homes[i]=model
+	bakehouse.visible=c.ward.open
+	for i in annexes: annexes[i].visible=c.ward.annexes.has(i)
+	for i in c.ward.annexes:
+		if annexes.has(i):continue
+		var p:=City.plot(i)+Vector3(1.12,0,-.34)
+		var wing=h.group(self,p)
+		h.box(wing,Vector3(0,.5,0),Vector3(.92,1,1.24),"#c9ac85")
+		var roof=h.box(wing,Vector3(0,1.09,0),Vector3(1.12,.16,1.48),"#94654e")
+		roof.rotation.z=-.22
+		h.box(wing,Vector3(.16,.59,.63),Vector3(.38,.4,.04),"#685846")
+		annexes[i]=wing
 	if last_rank!=c.rank:
 		last_rank=c.rank
 		fair_tower.visible=c.rank>=2
@@ -163,6 +182,7 @@ func pick(origin: Vector3,ray: Vector3,nearer: float) -> int:
 
 func near_house(p: Vector3) -> bool:
 	if p.x<16.5:return false
+	if bakehouse.visible and absf(p.x-19.8)<1.65 and absf(p.z-32.6)<1.15:return true
 	var col:=roundi((p.x-19.5)/4.8)
 	var row:=roundi((p.z+2.45)/5.0)+6
 	if col>=0 and col<6 and row>=0 and row<13 and homes.has(row*6+col) and homes[row*6+col].visible:

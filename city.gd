@@ -33,10 +33,13 @@ static func add(c: Dictionary,surname: String,years: int,home: int,parents: Arra
 	return person
 
 static func ensure(s: Dictionary) -> void:
-	if s.has("city"): return
+	if s.has("city"):
+		ensure_ward(s.city)
+		return
 	var c := {"day":int(s.day),"people":[],"living":[],"lots":[],"stock":[46,75,47,38,24,34],"jobs":[0,0,0,0,0,0],
 		"market":5200,"news":[],"rank":0,"births":0,"deaths":0,"built":0,"exports":0,"imported":0}
 	s.city=c
+	ensure_ward(c)
 	for i in LOTS: c.lots.append({"owner":-1,"built":false})
 	# The bridge opens onto an established settlement with families at different life stages.
 	for i in 24:
@@ -106,6 +109,8 @@ static func work(c: Dictionary) -> void:
 
 static func market_close(s: Dictionary) -> void:
 	var c: Dictionary=s.city
+	c.ward.missed=0
+	c.ward.served=0
 	for id in c.living:
 		var person: Dictionary=c.people[id]
 		var payer:=person
@@ -123,6 +128,14 @@ static func market_close(s: Dictionary) -> void:
 				payer.cash-=retail
 				c.market+=retail
 				c.stock[j]-=1
+			elif j==1:
+				if c.ward.open and c.stock[0]>=1:
+					c.stock[0]-=1
+					c.ward.served+=1
+					c.ward.total_served+=1
+				else:
+					c.ward.missed+=1
+	c.ward.last_market=c.day
 	c.exports=0
 	for j in JOBS.size():
 		var lots:=mini(4+c.rank*3,maxi(0,int(c.stock[j])-ceili(target(c,j)*.62)))
@@ -168,10 +181,9 @@ static func has_deed(c: Dictionary,id: int) -> bool:
 		if lot.owner==id:return true
 	return false
 
-static func buy(s: Dictionary,p: Dictionary,occupied: Dictionary) -> void:
-	var c: Dictionary=s.city
-	if p.job<0 or has_deed(c,p.id): return
-	if p.spouse>=0 and has_deed(c,p.spouse): return
+static func sale_plot(c: Dictionary,p: Dictionary,occupied: Dictionary,grant: int) -> int:
+	if not p.alive or p.job<0 or has_deed(c,p.id): return -1
+	if p.spouse>=0 and has_deed(c,p.spouse): return -1
 	var best:=-1
 	var distance:=INF
 	for i in LOTS:
@@ -180,14 +192,20 @@ static func buy(s: Dictionary,p: Dictionary,occupied: Dictionary) -> void:
 			if not lot.built or c.people[lot.owner].home==i: continue
 		if lot.built and occupied.has(i): continue
 		var cost:=PLOT_FEE+TAX+(10 if lot.built else 0)
-		if p.cash<cost+4:continue
+		if p.cash+grant<cost+4:continue
 		if not lot.built and (c.stock[2]<3 or c.stock[3]<2):continue
 		var score:=plot(i).distance_to(plot(p.home))*.55+plot(i).distance_to(shop(p.job))*.45
 		if score<distance: best=i; distance=score
-	if best<0:return
+	return best
+
+static func buy(s: Dictionary,p: Dictionary,occupied: Dictionary,grant:=0) -> bool:
+	var c: Dictionary=s.city
+	var best:=sale_plot(c,p,occupied,grant)
+	if best<0 or s.treasury<grant:return false
 	var lot: Dictionary=c.lots[best]
 	var price:=PLOT_FEE+(10 if lot.built else 0)
-	p.cash-=price+TAX
+	s.treasury-=grant
+	p.cash-=price+TAX-grant
 	if lot.owner>=0: c.people[lot.owner].cash+=price
 	else: c.market+=price
 	s.treasury+=TAX
@@ -203,6 +221,7 @@ static func buy(s: Dictionary,p: Dictionary,occupied: Dictionary) -> void:
 	for id in p.children:
 		if c.people[id].alive and age(c,c.people[id])<18: c.people[id].home=best
 	log_event(c,"%s bought plot %d near work and family. Land payment %dc; crown tax %dc." % [p.name,best+1,price,TAX])
+	return true
 
 static func kin(c: Dictionary,p: Dictionary) -> Array:
 	var ids: Array=[p.id]
@@ -238,7 +257,7 @@ static func families(c: Dictionary) -> void:
 		if p.spouse<0 or id>p.spouse: continue
 		var q: Dictionary=c.people[p.spouse]
 		if not q.alive:continue
-		if c.living.filter(func(k):return c.people[k].home==p.home).size()>=7:continue
+		if c.living.filter(func(k):return c.people[k].home==p.home).size()>=capacity(c,p.home):continue
 		if mini(age(c,p),age(c,q))<19 or maxi(age(c,p),age(c,q))>49:continue
 		if p.children.size()>=3 or c.day-p.last_birth<8 or (id+c.day)%7!=0:continue
 		if p.cash+q.cash<12 or c.stock[1]<4:continue
@@ -258,6 +277,8 @@ static func dawn(s: Dictionary) -> void:
 		var p: Dictionary=c.people[id]
 		if age(c,p)>=18: choose(c,p,false)
 	families(c)
+	ward_dawn(c)
+	if not c.ward.open and c.ward.pledged==OVEN_COST: commission_oven(s)
 	var occupied: Dictionary={}
 	for id in c.living: occupied[c.people[id].home]=true
 	for id in c.living: buy(s,c.people[id],occupied)
@@ -268,3 +289,78 @@ static func dawn(s: Dictionary) -> void:
 	if rank>c.rank:
 		c.rank=rank
 		log_event(c,"Eastbank is now a "+title(c).to_lower()+". Visiting merchants take larger orders.")
+
+const OVEN_COST := 96
+const LAND_GRANT := 18
+
+static func ensure_ward(c: Dictionary) -> void:
+	if not c.has("ward"):
+		c.ward={"pledged":0,"open":false,"missed":0,"served":0,"total_served":0,"last_market":-1,"last_grant":-7,"annexes":{}}
+
+static func capacity(c: Dictionary,home: int) -> int:
+	return 10 if c.ward.annexes.has(home) else 7
+
+static func occupancy(c: Dictionary) -> Dictionary:
+	var counts: Dictionary={}
+	for id in c.living:
+		var home: int=c.people[id].home
+		counts[home]=counts.get(home,0)+1
+	return counts
+
+static func commission_oven(s: Dictionary) -> bool:
+	var c: Dictionary=s.city
+	var balance: int=OVEN_COST-c.ward.pledged
+	if c.ward.open or s.treasury<balance or c.stock[2]<6 or c.stock[3]<4:return false
+	s.treasury-=balance
+	c.market+=OVEN_COST
+	c.stock[2]-=6
+	c.stock[3]-=4
+	c.ward.open=true
+	log_event(c,"The common bakehouse opened beside the workshops. Neighbours raised %dc and the crown paid %dc." % [c.ward.pledged,balance])
+	return true
+
+static func ward_dawn(c: Dictionary) -> void:
+	var counts:=occupancy(c)
+	for home in counts:
+		if counts[home]<6 or c.ward.annexes.has(home):continue
+		var owner: int=c.lots[home].owner
+		if owner<0 or c.people[owner].home!=home:continue
+		var p: Dictionary=c.people[owner]
+		if p.cash<90 or c.stock[2]<5 or c.stock[3]<3:continue
+		p.cash-=36
+		c.market+=36
+		c.stock[2]-=5
+		c.stock[3]-=3
+		c.ward.annexes[home]=c.day
+		log_event(c,"%s paid 36c to extend home %d for the growing family." % [p.name,home+1])
+	if c.ward.open or c.ward.last_market<0 or c.ward.missed==0:return
+	for id in c.living:
+		var p: Dictionary=c.people[id]
+		if p.cash<48 or p.job<0 or (id+c.day)%4!=0:continue
+		var gift:=mini(2,OVEN_COST-int(c.ward.pledged))
+		p.cash-=gift
+		c.ward.pledged+=gift
+		if c.ward.pledged==OVEN_COST:break
+
+static func applicant(c: Dictionary) -> int:
+	if c.day-c.ward.last_grant<7:return -1
+	var counts:=occupancy(c)
+	var best:=-1
+	var crowd:=0
+	for id in c.living:
+		var p: Dictionary=c.people[id]
+		if p.parents.is_empty() or p.cash<20 or p.cash>=48:continue
+		if counts[p.home]<=crowd or sale_plot(c,p,counts,LAND_GRANT)<0:continue
+		if sale_plot(c,p,counts,0)>=0:continue
+		best=id
+		crowd=counts[p.home]
+	return best
+
+static func grant_land(s: Dictionary,id: int) -> bool:
+	var c: Dictionary=s.city
+	if id<0 or id!=applicant(c):return false
+	var p: Dictionary=c.people[id]
+	if not buy(s,p,occupancy(c),LAND_GRANT):return false
+	c.ward.last_grant=c.day
+	log_event(c,"%s received an 18c crown grant toward home %d." % [p.name,p.home+1])
+	return true

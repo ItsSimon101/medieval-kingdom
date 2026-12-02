@@ -5,6 +5,7 @@ var census_day := -1
 const Manor := preload("res://manor.gd")
 var book := preload("res://manor_book.gd").new()
 var roll_button: Button
+var ward_button: Button
 
 const SAVE := "user://alderford.cfg"
 const NAMES := ["Alder", "Reed", "Moss"]
@@ -110,7 +111,7 @@ func _ready() -> void:
 	hamlet.household_clicked.connect(inspect)
 	hamlet.plot_clicked.connect(place_project)
 	hamlet.property_clicked.connect(inspect_property)
-	label_at(self,"Wheel  zoom    •    Right drag  orbit    •    Middle drag  pan    •    B  Eastbank    •    C  census", Vector2(23,645),860,15)
+	label_at(self,"Wheel  zoom    •    Right drag  orbit    •    Middle drag  pan    •    B  Eastbank    •    C  census    •    P  ward", Vector2(23,645),860,15)
 	label_at(self, "Alderford", Vector2(26, 10), 320, 38)
 	stats = label_at(self, "", Vector2(26, 63), 800, 18)
 	label_at(self, "Household register", Vector2(905, 97), 345, 25)
@@ -127,6 +128,7 @@ func _ready() -> void:
 	label_at(self, "Grant 30 grain for a larger daily crop.", Vector2(905, 547), 328, 16)
 	grant = button("Grant seed", 905, 580, 164, rule.bind(true))
 	decline = button("Decline", 1077, 580, 164, rule.bind(false))
+	ward_button = button("Ward meeting",280,21,172,show_roll.bind("Ward"))
 	clock_button = button("Pause", 470, 21, 100, toggle_clock)
 	speed_button = button("1×", 580, 21, 70, cycle_speed)
 	button("Walk the lane",687,21,156,toggle_view)
@@ -159,7 +161,7 @@ func toggle_view() -> void:
 		frame.position = Vector2.ZERO
 		view.size = Vector2i(1260,730)
 		frame.size = Vector2(view.size)
-		guide.text = "WASD  walk    •    Click to look around    •    ← →  turn    •    Tab / Esc  govern    •    B  Eastbank    •    C  census    •    R  manor roll    •    M  sound"
+		guide.text = "WASD  walk    •    Click to look around    •    ← →  turn    •    Tab / Esc  govern    •    B  Eastbank    •    C  census    •    P  ward    •    R  manor roll    •    M  sound"
 		guide_left = 9
 	else:
 		hamlet.wander.leave(hamlet)
@@ -182,7 +184,7 @@ func _input(event: InputEvent) -> void:
 	if not is_instance_valid(guide): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if book.visible:
-			if event.keycode in [KEY_ESCAPE,KEY_R,KEY_TAB,KEY_C]:
+			if event.keycode in [KEY_ESCAPE,KEY_R,KEY_TAB,KEY_C,KEY_P]:
 				book.close()
 				get_viewport().set_input_as_handled()
 			return
@@ -195,6 +197,9 @@ func _input(event: InputEvent) -> void:
 				hamlet.focus = Vector3(30,0,0)
 				hamlet.camera.size = 46
 				hamlet.aim()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_P:
+			show_roll("Ward")
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_C:
 			inspect_citizen(-1)
@@ -226,6 +231,7 @@ func refresh(message := "") -> void:
 	var t := float(state.time)
 	var minutes := 360 + floori(t*35)
 	stats.text = "Day %d   %02d:%02d     Treasury  %s     Stores  %d grain" % [state.day+1, floori(minutes/60.0), minutes%60, money(state.treasury), state.grain]
+	ward_button.text = "%d missed supper" % state.city.ward.missed if state.city.ward.missed>0 else "Ward meeting"
 	roll_button.text = "Court in session" if Manor.available(state) else "Manor roll"
 	clock_button.text = "Play" if state.paused else "Pause"
 	speed_button.text = "%d×" % state.speed
