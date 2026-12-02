@@ -1,5 +1,17 @@
 extends Node3D
 
+signal deed_clicked
+const Manor := preload("res://manor.gd")
+const EstateArt := preload("res://estate_art.gd")
+var deeds: Array[MeshInstance3D] = []
+var fruit: MeshInstance3D
+var press: MeshInstance3D
+var hive_roof: MeshInstance3D
+var fair: MeshInstance3D
+var elders: Array[Node3D] = []
+var estate_season := -1
+var terrain_material: ShaderMaterial
+
 signal household_clicked(index: int)
 signal property_clicked(kind: String)
 signal plot_clicked(index: int)
@@ -120,6 +132,21 @@ func _ready() -> void:
 	var earth := ShaderMaterial.new()
 	earth.shader = preload("res://landscape_finish.gdshader")
 	countryside.material_override = earth
+	terrain_material = earth
+	deeds.append(attach(self,Manor.ORCHARD,EstateArt.new().orchard()))
+	deeds.append(attach(self,Manor.HIVES,EstateArt.new().apiary()))
+	press = attach(deeds[0],Vector3(-.2,0,1.54),EstateArt.new().cider_press())
+	hive_roof = attach(deeds[1],Vector3.ZERO,EstateArt.new().winter_roof())
+	fruit = attach(deeds[0],Vector3.ZERO,EstateArt.new().fruit())
+	fair = attach(self,MARKET+Vector3(0,0,1.4),EstateArt.new().bunting())
+	for i in 2:
+		var elder := group(self,[Manor.ORCHARD,Manor.HIVES][i]+Vector3(1.48,0,.7))
+		attach(elder,Vector3.ZERO,Villagers.new().create(i))
+		for side in [-1,1]:
+			box(elder,Vector3(.1*side,.22,0),Vector3(.13,.41,.13),"#6b5543")
+		beam(elder,Vector3(.29,0,.27),Vector3(.27,.67,.16),.045,"#836646")
+		elder.rotation.y = .3 if i==0 else -.54
+		elders.append(elder)
 	for i in HOMES.size():
 		var home := building(["farm","merchant","forester"][i],HOMES[i])
 		home.position.y = landscape.level(home.position.x,home.position.z) + .075
@@ -200,6 +227,18 @@ func update_village(index: int, state: Dictionary, project: String, inspected: S
 		if (inspected == "Mill" and mills[i].visible) or (inspected == "Granary" and granaries[i].visible) or (inspected == "Timber yard" and yards[i].visible):
 			marker.position = PLOTS[i]+Vector3.UP*.07
 
+func update_estates(s: Dictionary) -> void:
+	var season_id := Manor.season(s)
+	if estate_season!=season_id:
+		estate_season=season_id
+		terrain_material.set_shader_parameter("season",season_id)
+	press.visible=Manor.has(s,"press") or Manor.has(s,"family_press")
+	hive_roof.visible=Manor.has(s,"shelter")
+	fruit.visible=season_id in [0,1]
+	fair.visible=Manor.has(s,"fair") or Manor.has(s,"private_fair") or Manor.has(s,"supper") or Manor.has(s,"small_supper")
+	elders[0].visible="hugh" not in s.manor.dead
+	elders[1].visible="lysa" not in s.manor.dead
+
 func handle(event: InputEvent) -> void:
 	if wander.active: return
 	if event is InputEventMouseMotion:
@@ -263,6 +302,10 @@ func pick(point: Vector2) -> void:
 			elif building in mills: property = "Mill"
 			elif building in yards: property = "Timber yard"
 			else: property = "Granary"
+	for estate in deeds:
+		if hit_distance(estate,origin,ray)<nearest:
+			deed_clicked.emit()
+			return
 	if property != "":
 		property_clicked.emit(property)
 		return
@@ -280,6 +323,8 @@ func solid_walls() -> Array[Rect2]:
 	for i in HOMES.size():
 		var extent: Vector2 = [Vector2(1.63,1.05),Vector2(1.20,1.0),Vector2(1.25,.93)][i]
 		walls.append(Rect2(Vector2(HOMES[i].x,HOMES[i].z)-extent,extent*2))
+	walls.append(Rect2(-12.72,-2.16,3.10,1.87))
+	walls.append(Rect2(-.72,-6.62,1.64,1.64))
 	walls.append(Rect2(-4.95,-6.4,3.55,2.77))
 	walls.append(Rect2(1.57,1.40,2.87,1.55))
 	for i in PLOTS.size():

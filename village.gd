@@ -1,5 +1,9 @@
 extends Node2D
 
+const Manor := preload("res://manor.gd")
+var book := preload("res://manor_book.gd").new()
+var roll_button: Button
+
 const SAVE := "user://alderford.cfg"
 const NAMES := ["Alder", "Reed", "Moss"]
 const PEOPLE := ["Mara and Oren", "Edith and Finn", "Ada and Wren"]
@@ -80,6 +84,7 @@ func button(words: String, x: int, y: int, width: int, action: Callable) -> Butt
 	return item
 
 func _ready() -> void:
+	Manor.ensure(state)
 	heading.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
 	paper(Vector2(15,100),Vector2(874,543),Color("#a69573"))
 	paper(Vector2(895,94),Vector2(350,555),Color("#e9ddc0"))
@@ -119,7 +124,11 @@ func _ready() -> void:
 	decline = button("Decline", 1077, 580, 164, rule.bind(false))
 	clock_button = button("Pause", 470, 21, 100, toggle_clock)
 	speed_button = button("1×", 580, 21, 70, cycle_speed)
-	button("Walk the lane",687,21,164,toggle_view)
+	button("Walk the lane",687,21,156,toggle_view)
+	roll_button = button("Manor roll",852,21,177,show_roll.bind("Council"))
+	add_child(book)
+	book.setup(self)
+	hamlet.deed_clicked.connect(show_roll.bind("Deeds"))
 	button("Save", 1054, 37, 88, save_game)
 	button("Load", 1152, 37, 91, load_game)
 	notice = label_at(self, "", Vector2(26, 677), 1210, 17)
@@ -138,14 +147,14 @@ func _ready() -> void:
 func toggle_view() -> void:
 	var entering := not hamlet.wander.active
 	for child in get_children():
-		if child is CanvasItem and child != frame and child != guide:
+		if child is CanvasItem and child != frame and child != guide and child != book:
 			child.visible = not entering
 	if entering:
 		hamlet.wander.enter(hamlet)
 		frame.position = Vector2.ZERO
 		view.size = Vector2i(1260,730)
 		frame.size = Vector2(view.size)
-		guide.text = "WASD  walk    •    Click to look around    •    ← →  turn    •    Tab / Esc  govern    •    M  sound"
+		guide.text = "WASD  walk    •    Click to look around    •    ← →  turn    •    Tab / Esc  govern    •    R  manor roll    •    M  sound"
 		guide_left = 9
 	else:
 		hamlet.wander.leave(hamlet)
@@ -154,10 +163,23 @@ func toggle_view() -> void:
 		frame.size = Vector2(view.size)
 	guide.visible = entering
 
+func show_roll(which: String) -> void:
+	if hamlet.wander.active: toggle_view()
+	book.move_to_front()
+	book.open_page(which)
+
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(guide): return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_TAB or (event.keycode == KEY_ESCAPE and hamlet.wander.active):
+		if book.visible:
+			if event.keycode in [KEY_ESCAPE,KEY_R,KEY_TAB]:
+				book.close()
+				get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_R:
+			show_roll("Council")
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_TAB or (event.keycode == KEY_ESCAPE and hamlet.wander.active):
 			toggle_view()
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_M:
@@ -181,6 +203,7 @@ func refresh(message := "") -> void:
 	var t := float(state.time)
 	var minutes := 360 + floori(t*35)
 	stats.text = "Day %d   %02d:%02d     Treasury  %s     Stores  %d grain" % [state.day+1, floori(minutes/60.0), minutes%60, money(state.treasury), state.grain]
+	roll_button.text = "Court in session" if Manor.available(state) else "Manor roll"
 	clock_button.text = "Play" if state.paused else "Pause"
 	speed_button.text = "%d×" % state.speed
 	var activity: String
@@ -236,6 +259,7 @@ func refresh(message := "") -> void:
 	if not message.is_empty():
 		notice.text = message
 	hamlet.update_village(selected,state,project,property_name)
+	hamlet.update_estates(state)
 	show_workers()
 
 func toggle_clock() -> void:
@@ -251,7 +275,7 @@ func _process(delta: float) -> void:
 	if hamlet.wander.active:
 		guide_left = maxf(0,guide_left-delta)
 		guide.visible = guide_left>0
-	if not state.paused:
+	if not state.paused and not book.visible:
 		tick(delta * state.speed * (.12 if hamlet.wander.active else 1.0))
 
 func tick(seconds: float) -> void:
@@ -260,6 +284,7 @@ func tick(seconds: float) -> void:
 	while after >= 24:
 		process_interval(before,24)
 		state.day += 1
+		Manor.dawn(state)
 		after -= 24
 		before = 0
 	process_interval(before,after)
@@ -273,6 +298,7 @@ func show_workers() -> void:
 
 func process_interval(before: float, after: float) -> void:
 	if before < 4 and after >= 4:
+		Manor.harvest(state)
 		if state.commission:
 			state.barn = true
 			state.commission = false
@@ -291,7 +317,7 @@ func process_interval(before: float, after: float) -> void:
 			state.stored = 0
 	if before < 8 and after >= 8:
 		state.yard_trip = state.yard >= 0
-		state.wood = 12 if state.yard_trip else 6
+		state.wood = (12 if state.yard_trip else 6) + (2 if Manor.has(state,"axle") else 0)
 	if before < 12 and after >= 12:
 		if state.storing:
 			state.stored += state.cargo
@@ -324,6 +350,7 @@ func process_interval(before: float, after: float) -> void:
 		if commission_now: state.moss_last = "Sold 6 timber to the Alders for 12c. Merchant sales: %dc." % payment
 		state.wood = 0
 	if before < 20 and after >= 20:
+		Manor.sell(state)
 		var fee := ceili((state.stock_grain + state.stock_wood)/10.0)
 		state.reed += fee
 		state.reed_last = "Day %d · Dispatched %d grain and %d timber. Merchant paid %dc handling." % [state.day+1,state.stock_grain,state.stock_wood,fee]
@@ -400,6 +427,7 @@ func load_game() -> void:
 		return
 	state = INITIAL.duplicate()
 	state.merge(saved,true)
+	Manor.ensure(state)
 	project = ""
 	property_name = ""
 	if state.barn and state.barn_record == "": state.barn_record = "Paid 84c under the original barn contract."

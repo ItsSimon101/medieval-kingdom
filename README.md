@@ -10,6 +10,15 @@ Open project.godot in Godot 4.7.2 and press F5. A fresh village opens on the lan
 
 Oren Alder harvests the field, puts 30% of its grain into crown stores, reserves 10% at home and carries the rest to market. Visiting merchants pay one copper per grain on delivery, with 30% of that payment going to the crown. Ada Moss cuts six timber per day and earns two copper per timber on delivery. Edith Reed runs the stall, holds the goods for the merchants, then earns one copper per ten units (rounded up) when the order ships. Thirty copper make a silver and thirty silver a gold.
 
+## The Manor Roll
+
+Press **R** from the lane or governance view to open the manor roll. Time stops while you read. Close it to return to governing, or press Tab afterward to keep walking.
+
+* **Council.** Seven hearings open over the first thirteen days of the new roll. Each presents two rulings with visible costs and consequences. The fair charter, cart axle, cider press and winter hive shelter change household earnings. Popularity of 65 or more earns the common stores a seasonal contribution.
+* **Families.** Read about the Alders, Reeds, Mosses and Vales, see their relationships, and check who holds each new deed.
+* **Deeds.** The old orchard produces apples and the apiary produces honey. Their crops and earnings change with the season. On the first change of season, Oren inherits Hugh’s orchard and savings. On the second, Lysa’s heirless apiary goes up for sale. A household that can afford 60 copper purchases it, and the treasury collects 6 copper once. The sale waits if nobody can afford it.
+* **Chronicle.** The roll records rulings, transfers, fair receipts and seasonal gifts. Seasons last seven simulation days. In an existing save the roll starts on the day the update is first loaded.
+
 ## MegaKit trial
 
 The red-tiled Alder farmhouse and Reed market use modular models from Quaternius’ Medieval Village MegaKit (Standard, CC0). Open AlderFarmhouse.tscn or ReedMarket.tscn in assets/megakit to rearrange individual walls, windows, roof sections or crates. The market keeps the village’s striped awning and produce. Select either building to inspect its household.
