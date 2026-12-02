@@ -1,16 +1,13 @@
 extends Node2D
 
 const SAVE := "user://alderford.cfg"
-const MAP := Rect2(22, 100, 685, 562)
 const NAMES := ["Alder", "Reed", "Moss"]
 const PEOPLE := ["Mara and Oren", "Edith and Finn", "Ada and Wren"]
-const HOMES := [Vector2(185, 365), Vector2(365, 430), Vector2(507, 375)]
-const PLOTS := [Vector2(110, 510), Vector2(415, 552)]
 const CREAM := Color("#f6e8c8")
-const INK := Color("#26382e")
 
 var state := {"day": 0, "treasury": 0, "grain": 0, "purse": 0, "reserve": 0,
 	"barn": false, "plot": -1, "ruling": "Pending", "last": "Advance a day to bring the first harvest to market."}
+var hamlet := preload("res://hamlet.gd").new()
 var selected := 0
 var placing := false
 var stats: Label
@@ -43,6 +40,20 @@ func button(words: String, x: int, y: int, width: int, action: Callable) -> Butt
 	return item
 
 func _ready() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(700,537)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	view.add_child(hamlet)
+	var frame := TextureRect.new()
+	frame.position = Vector2(17,103)
+	frame.texture = view.get_texture()
+	frame.size = Vector2(view.size)
+	add_child(frame)
+	frame.gui_input.connect(hamlet.handle)
+	hamlet.household_clicked.connect(inspect)
+	hamlet.plot_clicked.connect(place_mill)
+	label_at(self,"Wheel  zoom     •     Right drag  orbit     •     Middle drag  pan", Vector2(23,645),690,15)
 	label_at(self, "Alderford", Vector2(26, 10), 320, 38)
 	stats = label_at(self, "", Vector2(26, 63), 800, 18)
 	label_at(self, "Household register", Vector2(735, 97), 345, 25)
@@ -88,9 +99,10 @@ func refresh(message := "") -> void:
 		grant.text = "Grant seed"
 	if not message.is_empty():
 		notice.text = message
-	queue_redraw()
+	hamlet.update_village(selected,state.barn,state.plot,placing)
 
 func advance() -> void:
+	hamlet.start_trip()
 	state.day += 1
 	var crop := 100
 	if state.ruling == "Granted":
@@ -124,20 +136,12 @@ func start_build() -> void:
 	placing = true
 	refresh("Choose one of the two marked mill sites.")
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var point: Vector2 = event.position
-		for i in PLOTS.size():
-			if placing and point.distance_to(PLOTS[i]) < 45 and state.treasury >= 36 and state.plot == -1:
-				state.plot = i
-				state.treasury -= 36
-				placing = false
-				refresh("The crown spent 36 copper on a mill. Future harvests gain 50 grain.")
-				return
-		for i in HOMES.size():
-			if point.distance_to(HOMES[i]-Vector2(0,12)) < 46:
-				inspect(i)
-				return
+func place_mill(index: int) -> void:
+	if placing and state.treasury >= 36 and state.plot == -1:
+		state.plot = index
+		state.treasury -= 36
+		placing = false
+		refresh("The crown spent 36 copper on a mill. Future harvests gain 50 grain.")
 
 func save_game() -> void:
 	var file := ConfigFile.new()
@@ -153,45 +157,7 @@ func load_game() -> void:
 	if not saved is Dictionary or not saved.has_all(state.keys()):
 		refresh("This save could not be read.")
 		return
+	hamlet.reset_trip()
 	state = saved
 	placing = false
 	refresh("Saved village restored.")
-
-func caption(at: Vector2, words: String) -> void:
-	draw_string(ThemeDB.fallback_font, at, words, HORIZONTAL_ALIGNMENT_CENTER, 132, 16, INK)
-
-func house(at: Vector2, words: String, roof: Color, scale_factor := 1.0) -> void:
-	draw_set_transform(at,0,Vector2.ONE*scale_factor)
-	draw_rect(Rect2(-23,-24,46,32),Color("#ead6a6"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-30,-22),Vector2(-5,-50),Vector2(30,-22)]),roof)
-	draw_rect(Rect2(-5,-10,10,18),Color("#735440"))
-	draw_rect(Rect2(10,-16,7,8),Color("#ffd580"))
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	caption(at+Vector2(-66,28),words)
-
-func _draw() -> void:
-	draw_rect(MAP,Color("#9eb889"))
-	var river := PackedVector2Array([Vector2(610,100),Vector2(580,190),Vector2(631,295),Vector2(600,415),Vector2(633,535),Vector2(583,662)])
-	draw_polyline(river,Color("#729eaa"),64,true)
-	for i in 28:
-		var p := Vector2(49+(i*137)%505,125+(i*89)%500)
-		draw_circle(p,8,Color("#829e73"))
-		draw_circle(p-Vector2(2,3),6,Color("#90ab7e"))
-	draw_polyline(PackedVector2Array([Vector2(170,220),HOMES[0],HOMES[1],HOMES[2],Vector2(455,252)]),Color("#ccbd96"),15,true)
-	for i in 7:
-		draw_line(Vector2(230+i*9,242),Vector2(245+i*9,274),Color("#c79d55"),6,true)
-	house(Vector2(128,235),"Townhouse",Color("#624951"),1.35)
-	house(Vector2(276,226),"Alder farm",Color("#925644"))
-	house(Vector2(462,252),"Market",Color("#a96e46"))
-	if state.barn:
-		house(Vector2(335,302),"Alder barn",Color("#7e4c3a"),0.77)
-	for i in HOMES.size():
-		if selected == i:
-			draw_arc(HOMES[i],34,0,TAU,48,Color("#fff0b0"),3,true)
-		house(HOMES[i],NAMES[i]+" cottage",Color("#85644e"))
-	if state.plot >= 0:
-		house(PLOTS[state.plot],"Crown mill",Color("#555e61"))
-	elif placing:
-		for p in PLOTS:
-			draw_circle(p,27,Color("#e2d6a5"))
-			caption(p+Vector2(-66,5),"Mill site")
