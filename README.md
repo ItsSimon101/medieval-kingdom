@@ -6,6 +6,15 @@ Click a moving worker, cottage or family name to see that household’s current 
 
 Oren Alder harvests the field, puts 30% of its grain into crown stores, reserves 10% at home and carries the rest to market. Visiting merchants pay one copper per grain on delivery, with 30% of that payment going to the crown. Ada Moss cuts six timber per day and earns two copper per timber on delivery. Edith Reed runs the stall, holds the goods for the merchants, then earns one copper per ten units (rounded up) when the order ships. Thirty copper make a silver and thirty silver a gold.
 
-Grant the Alders’ seed petition for 30 grain to improve the next harvest. The family buys a barn when it saves 84 copper. Spend 36 copper on a public mill and choose one of the marked sites. Save and Load preserve the clock, carried goods and balances. Earlier saves resume on the next morning with their existing treasury and property.
+## Construction & ownership
+
+A fresh village starts with 36 copper. Choose a granary, timber yard or mill, then click an open gold site. Each costs 36 copper. Choose the same project again to cancel placement. Taxes can finance the other projects later. Click a completed public building or private barn to inspect its ownership, funding and effect.
+
+* The granary stores the saleable grain from odd-numbered days. Oren takes it there instead of to market. On the next day he delivers both harvests and earns an extra copper per five stored grain.
+* The timber yard changes Ada’s route and doubles daily output from six timber to twelve.
+* The mill adds 50 grain to each harvest. The seed petition still costs 30 grain and adds another 50.
+* With 84 copper saved, the Alders commission a barn from Ada’s next timber delivery. The family pays Moss 12 copper for six timber and pays 72 copper for labour. Watch for the frame beside the farm. It opens at the next morning harvest and adds ten grain per harvest.
+
+Save and Load preserve the clock, stock, construction and payments. Older villages keep their existing treasury, mills and barns. A previously built barn retains its original 84-copper contract.
 
 See medieval-kingdom-roadmap for the longer plan.

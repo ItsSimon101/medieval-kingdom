@@ -1,10 +1,11 @@
 extends Node3D
 
 signal household_clicked(index: int)
+signal property_clicked(kind: String)
 signal plot_clicked(index: int)
 
 const HOMES := [Vector3(-6,0,1), Vector3(3,0,-4), Vector3(7,0,2)]
-const PLOTS := [Vector3(-2,0,6), Vector3(6,0,6)]
+const PLOTS := [Vector3(-2,0,6), Vector3(6,0,6), Vector3(-5,0,8), Vector3(7,0,-2)]
 const FIELD := Vector3(-6,0,4)
 const MARKET := Vector3(3,0,3)
 const TIMBER := "#674637"
@@ -13,6 +14,9 @@ var focus := Vector3.ZERO
 var yaw := 0.35
 var materials := {}
 var barn: Node3D
+var scaffold: Node3D
+var granaries: Array[Node3D] = []
+var yards: Array[Node3D] = []
 var mills: Array[Node3D] = []
 var sites: Array[Node3D] = []
 var marker: MeshInstance3D
@@ -109,7 +113,28 @@ func _ready() -> void:
 	cottage(HOMES[2],"#92764c")
 	cottage(Vector3(-3.2,0,-5),"#685563",1.48)
 	barn = cottage(Vector3(-8.8,0,-2.5),"#8c503e",.82)
+	scaffold = group(self,barn.position)
+	for x in [-1,1]:
+		for z in [-.8,.8]:
+			box(scaffold,Vector3(x,.7,z),Vector3(.15,1.4,.15),TIMBER)
+		beam(scaffold,Vector3(x,.3,-.8),Vector3(x,1.3,.8),.13,TIMBER)
+	box(scaffold,Vector3(0,1.2,.8),Vector3(2.2,.12,.12),TIMBER)
 	for i in PLOTS.size():
+		var granary := group(self,PLOTS[i])
+		for x in [-.85,.85]:
+			cone(granary,Vector3(x,.35,0),.35,.28,.7,"#938776")
+			cone(granary,Vector3(x,1.26,0),.85,.85,1.75,"#bd9259")
+			cone(granary,Vector3(x,2.38,0),1.04,.04,.65,"#935b42")
+			cone(granary,Vector3(x,1.06,0),.87,.87,.10,TIMBER)
+		granaries.append(granary)
+		var yard := group(self,PLOTS[i])
+		for j in 6:
+			var log_piece := cone(yard,Vector3(-.5+j%3*.38,.24+floori(j/3.0)*.35,0),.22,.22,1.9,"#987049")
+			log_piece.rotation.x = PI/2
+		for x in [-1.15,1.15]:
+			box(yard,Vector3(x,.86,-.55),Vector3(.14,1.72,.14),TIMBER)
+		box(yard,Vector3(0,1.75,-.55),Vector3(2.65,.18,1.5),"#637969")
+		yards.append(yard)
 		var mill := cottage(PLOTS[i],"#685f57",.9)
 		var rotor := group(mill,Vector3(0,2.0,1.32))
 		for j in 4:
@@ -169,12 +194,18 @@ func aim() -> void:
 	camera.position = focus + Vector3(sin(yaw)*24,20,cos(yaw)*24)
 	camera.look_at(focus)
 
-func update_village(index: int, has_barn: bool, plot: int, placing: bool) -> void:
+func update_village(index: int, state: Dictionary, project: String, inspected: String) -> void:
 	marker.position = HOMES[index]+Vector3.UP*.07
-	barn.visible = has_barn
+	barn.visible = state.barn
+	scaffold.visible = state.commission
+	if inspected == "Barn": marker.position = barn.position+Vector3.UP*.07
 	for i in PLOTS.size():
-		mills[i].visible = plot == i
-		sites[i].visible = placing and plot < 0
+		mills[i].visible = state.plot == i
+		granaries[i].visible = state.granary == i
+		yards[i].visible = state.yard == i
+		sites[i].visible = project != "" and i not in [state.plot,state.granary,state.yard]
+		if (inspected == "Mill" and mills[i].visible) or (inspected == "Granary" and granaries[i].visible) or (inspected == "Timber yard" and yards[i].visible):
+			marker.position = PLOTS[i]+Vector3.UP*.07
 
 func handle(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -208,6 +239,20 @@ func pick(point: Vector2) -> void:
 		if hit != null and origin.distance_to(hit) < nearest:
 			nearest = origin.distance_to(hit)
 			index = i
+	var property := ""
+	for building in [barn] + mills + granaries + yards:
+		if not building.visible: continue
+		var bounds := AABB(Vector3(building.position)-Vector3(1.45,0,1.12),Vector3(2.9,2.45,2.24))
+		var hit = bounds.intersects_ray(origin,ray)
+		if hit != null and origin.distance_to(hit) < nearest:
+			nearest = origin.distance_to(hit)
+			if building == barn: property = "Barn"
+			elif building in mills: property = "Mill"
+			elif building in yards: property = "Timber yard"
+			else: property = "Granary"
+	if property != "":
+		property_clicked.emit(property)
+		return
 	if index >= 0:
 		household_clicked.emit(index)
 		return
@@ -228,13 +273,15 @@ func walk(i: int, a: Vector3, b: Vector3, progress: float, t: float) -> void:
 	legs[i*2].rotation.x = step*.45
 	legs[i*2+1].rotation.x = -step*.45
 
-func show_routines(t: float, cargo: int, wood: int, market_grain: int, market_wood: int) -> void:
+func show_routines(t: float, cargo: int, wood: int, market_grain: int, market_wood: int, store_site: int, yard_site: int) -> void:
 	var landing := Vector3(8.7,0,3.8)
+	if yard_site >= 0: landing = PLOTS[yard_site] + Vector3(0,0,1.2)
+	var destination: Vector3 = MARKET if store_site < 0 else PLOTS[store_site]+Vector3(0,0,1.1)
 	var door := Vector3(2,0,-2.7)
 	if t < 12:
-		walk(0,FIELD,MARKET,(t-4)/8,t)
+		walk(0,FIELD,destination,(t-4)/8,t)
 	else:
-		walk(0,MARKET,FIELD,(t-12)/8,t)
+		walk(0,destination,FIELD,(t-12)/8,t)
 	if t < 20:
 		walk(1,door,STALL,t/4,t)
 	else:

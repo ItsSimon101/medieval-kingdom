@@ -5,20 +5,25 @@ const NAMES := ["Alder", "Reed", "Moss"]
 const PEOPLE := ["Mara and Oren", "Edith and Finn", "Ada and Wren"]
 const CREAM := Color("#f6e8c8")
 
-const INITIAL := {"day": 0, "treasury": 0, "grain": 0, "purse": 0, "reserve": 0,
+const WORKS := ["Granary", "Timber yard", "Mill"]
+const PRICE := 36
+const INITIAL := {"day": 0, "treasury": 36, "grain": 0, "purse": 0, "reserve": 0,
 	"barn": false, "plot": -1, "ruling": "Pending", "last": "Waiting for the first harvest.",
-	"time": 0.0, "paused": false, "speed": 1, "cargo": 0, "wood": 0, "stock_grain": 0, "stock_wood": 0,
+	"granary": -1, "yard": -1, "stored": 0, "bulk": 0, "storing": false, "yard_trip": false,
+	"commission": false, "barn_record": "", "time": 0.0, "paused": false, "speed": 1, "cargo": 0, "wood": 0, "stock_grain": 0, "stock_wood": 0,
 	"reed": 18, "moss": 8, "reed_last": "No orders dispatched yet.", "moss_last": "No timber delivered yet."}
 var state: Dictionary = INITIAL.duplicate()
 var clock_button: Button
 var speed_button: Button
 var hamlet := preload("res://hamlet.gd").new()
 var selected := 0
-var placing := false
+var project := ""
+var property_name := ""
+var ledger_title: Label
 var stats: Label
 var family: Label
 var ledger: Label
-var build: Button
+var build_buttons: Array[Button] = []
 var grant: Button
 var decline: Button
 var notice: Label
@@ -57,7 +62,8 @@ func _ready() -> void:
 	add_child(frame)
 	frame.gui_input.connect(hamlet.handle)
 	hamlet.household_clicked.connect(inspect)
-	hamlet.plot_clicked.connect(place_mill)
+	hamlet.plot_clicked.connect(place_project)
+	hamlet.property_clicked.connect(inspect_property)
 	label_at(self,"Wheel  zoom     •     Right drag  orbit     •     Middle drag  pan", Vector2(23,645),690,15)
 	label_at(self, "Alderford", Vector2(26, 10), 320, 38)
 	stats = label_at(self, "", Vector2(26, 63), 800, 18)
@@ -65,9 +71,12 @@ func _ready() -> void:
 	for i in NAMES.size():
 		button(NAMES[i], 735 + 113*i, 145, 105, inspect.bind(i))
 	family = label_at(self, "", Vector2(735, 196), 340, 17)
-	label_at(self, "Last transaction", Vector2(735, 337), 340, 23)
+	ledger_title = label_at(self, "Last transaction", Vector2(735, 337), 340, 23)
 	ledger = label_at(self, "", Vector2(735, 372), 340, 17)
-	build = button("Place public mill · 36 copper", 735, 465, 338, start_build)
+	for i in WORKS.size():
+		var choice := button(WORKS[i],735+i*113,465,108,start_build.bind(WORKS[i]))
+		choice.tooltip_text = "36 copper · " + effect(WORKS[i])
+		build_buttons.append(choice)
 	label_at(self, "Petition · seed for the Alders", Vector2(735, 513), 340, 20)
 	label_at(self, "Grant 30 grain for a larger daily crop.", Vector2(735, 547), 340, 16)
 	grant = button("Grant seed", 735, 580, 164, rule.bind(true))
@@ -80,12 +89,13 @@ func _ready() -> void:
 	if FileAccess.file_exists(SAVE):
 		load_game()
 	else:
-		refresh("Select a cottage to inspect its household.")
+		refresh("Choose a 36c public work, then click a marked site. Select a building to inspect it.")
 
 func money(copper: int) -> String:
 	return "%dg %ds %dc" % [floori(copper/900.0), floori(copper/30.0)%30, copper%30]
 
 func inspect(index: int) -> void:
+	property_name = ""
 	selected = index
 	refresh()
 
@@ -103,13 +113,15 @@ func refresh(message := "") -> void:
 			activity = "Harvesting the field"
 			if t >= 4 and t < 12: activity = "Carrying %d grain to market" % state.cargo
 			elif t >= 12 and t < 20: activity = "Walking back to the field"
-			elif t >= 20: activity = "Waiting for the morning harvest"
+			if state.storing and t >= 4 and t < 12: activity = "Storing %d grain in the granary" % state.cargo
+			if t >= 20: activity = "Waiting for the morning harvest"
 			stock = "%d grain reserved%s" % [state.reserve," · owns barn" if state.barn else ""]
+			if state.granary >= 0: stock += " · %d in granary" % state.stored
 			purse = state.purse
 			ledger.text = state.last
 		1:
 			activity = "Opening the market"
-			if t >= 4 and t < 12: activity = "Waiting for Oren’s grain"
+			if t >= 4 and t < 12: activity = "Preparing timber orders" if state.storing else "Waiting for Oren’s grain"
 			elif t >= 12 and t < 16: activity = "Waiting for Ada’s timber"
 			elif t >= 16 and t < 20: activity = "Packing the merchant order"
 			elif t >= 20: activity = "Closing up and heading home"
@@ -124,7 +136,18 @@ func refresh(message := "") -> void:
 			purse = state.moss
 			ledger.text = state.moss_last
 	family.text = "%s household · %s\n%s · %s\n%s\nPurse  %s" % [NAMES[selected], PEOPLE[selected], ["Oren","Edith","Ada"][selected],activity,stock,money(purse)]
-	build.disabled = state.plot >= 0 or state.treasury < 36
+	ledger_title.text = "Last transaction"
+	if property_name != "":
+		family.text = property_name + "\n" + ownership(property_name)
+		ledger_title.text = "In the village"
+		match property_name:
+			"Granary": ledger.text = "%d grain in storage for the next bulk sale." % state.stored
+			"Timber yard": ledger.text = state.moss_last
+			"Barn", "Mill": ledger.text = state.last
+	for i in WORKS.size():
+		var built := site_for(WORKS[i]) >= 0
+		build_buttons[i].disabled = built or state.treasury < PRICE
+		build_buttons[i].text = "Cancel" if project == WORKS[i] else WORKS[i]
 	grant.disabled = state.ruling != "Pending" or state.grain < 30
 	decline.disabled = state.ruling != "Pending"
 	if state.ruling != "Pending":
@@ -133,7 +156,7 @@ func refresh(message := "") -> void:
 		grant.text = "Grant seed"
 	if not message.is_empty():
 		notice.text = message
-	hamlet.update_village(selected,state.barn,state.plot,placing)
+	hamlet.update_village(selected,state,project,property_name)
 	show_workers()
 
 func toggle_clock() -> void:
@@ -163,36 +186,59 @@ func tick(seconds: float) -> void:
 	show_workers()
 
 func show_workers() -> void:
-	hamlet.show_routines(state.time,state.cargo,state.wood,state.stock_grain,state.stock_wood)
+	hamlet.show_routines(state.time,state.cargo,state.wood,state.stock_grain,state.stock_wood,state.granary if state.storing else -1,state.yard if state.yard_trip else -1)
 
 func process_interval(before: float, after: float) -> void:
 	if before < 4 and after >= 4:
-		var crop := 100
+		if state.commission:
+			state.barn = true
+			state.commission = false
+			notice.text = "The Alder barn is finished. Click it to see the commission."
+		var crop := 110 if state.barn else 100
 		if state.ruling == "Granted": crop += 50
 		if state.plot >= 0: crop += 50
 		state.cargo = roundi(crop*.6)
 		var tribute := roundi(crop*.3)
 		state.grain += tribute
 		state.reserve += crop-tribute-state.cargo
+		state.storing = state.granary >= 0 and state.day % 2 == 0
+		if not state.storing:
+			state.bulk = state.stored
+			state.cargo += state.stored
+			state.stored = 0
 	if before < 8 and after >= 8:
-		state.wood = 6
+		state.yard_trip = state.yard >= 0
+		state.wood = 12 if state.yard_trip else 6
 	if before < 12 and after >= 12:
-		var sold: int = state.cargo
-		var tax := roundi(sold*.3)
-		state.treasury += tax
-		state.purse += sold-tax
-		state.stock_grain += sold
-		state.cargo = 0
-		state.last = "Day %d · Delivered %d grain. Earned %dc after %dc crown tax." % [state.day+1,sold,sold-tax,tax]
-		if not state.barn and state.purse >= 84:
-			state.barn = true
-			state.purse -= 84
-			state.last += " Built barn for 84c."
+		if state.storing:
+			state.stored += state.cargo
+			state.last = "Day %d · Stored %d grain for tomorrow’s bulk order." % [state.day+1,state.cargo]
+			state.cargo = 0
+		else:
+			var sold: int = state.cargo
+			var gross: int = sold + floori(state.bulk/5.0)
+			state.bulk = 0
+			var tax := roundi(gross*.3)
+			state.treasury += tax
+			state.purse += gross-tax
+			state.stock_grain += sold
+			state.cargo = 0
+			state.last = "Day %d · Delivered %d grain. Earned %dc after %dc crown tax." % [state.day+1,sold,gross-tax,tax]
 	if before < 16 and after >= 16:
+		var commission_now: bool = not state.barn and not state.commission and state.purse >= 84 and state.wood >= 6
+		if commission_now:
+			state.purse -= 84
+			state.moss += 12
+			state.wood -= 6
+			state.commission = true
+			state.barn_record = "Day %d · Alders paid Moss 12c for 6 timber and builders 72c." % (state.day+1)
+			state.last = state.barn_record
+			notice.text = "The Alders commissioned a barn. Work finishes next morning."
 		var payment: int = state.wood*2
 		state.moss += payment
 		state.stock_wood += state.wood
 		state.moss_last = "Day %d · Delivered %d timber for %dc to the merchant order." % [state.day+1,state.wood,payment]
+		if commission_now: state.moss_last = "Sold 6 timber to the Alders for 12c. Merchant sales: %dc." % payment
 		state.wood = 0
 	if before < 20 and after >= 20:
 		var fee := ceili((state.stock_grain + state.stock_wood)/10.0)
@@ -209,16 +255,51 @@ func rule(approved: bool) -> void:
 		state.grain -= 30
 	refresh("Seed granted. Future crops gain 50 grain." if approved else "Petition declined. The treasury keeps its grain.")
 
-func start_build() -> void:
-	placing = true
-	refresh("Choose one of the two marked mill sites.")
+func site_for(kind: String) -> int:
+	match kind:
+		"Granary": return state.granary
+		"Timber yard": return state.yard
+		"Mill": return state.plot
+	return -1
 
-func place_mill(index: int) -> void:
-	if placing and state.treasury >= 36 and state.plot == -1:
-		state.plot = index
-		state.treasury -= 36
-		placing = false
-		refresh("The crown spent 36 copper on a mill. Future harvests gain 50 grain.")
+func effect(kind: String) -> String:
+	match kind:
+		"Granary": return "Stores alternate harvests. Merchants pay 1c extra per 5 stored grain on the next sale."
+		"Timber yard": return "Ada takes the yard route and delivers 12 timber per day instead of 6."
+		"Mill": return "Adds 50 grain to each harvest."
+		"Barn": return "Sheltered threshing adds 10 grain per harvest."
+	return ""
+
+func ownership(kind: String) -> String:
+	if kind == "Barn":
+		return "Alder family · " + state.barn_record + " " + effect(kind)
+	return "Crown property · Treasury paid 36c. " + effect(kind)
+
+func inspect_property(kind: String) -> void:
+	property_name = kind
+	refresh()
+
+func start_build(kind: String) -> void:
+	if project == kind:
+		project = ""
+		refresh("Placement cancelled.")
+	elif kind in WORKS and site_for(kind) < 0 and state.treasury >= PRICE:
+		project = kind
+		refresh("Choose a marked site for the %s · 36c. %s" % [kind.to_lower(),effect(kind)])
+
+func place_project(index: int) -> void:
+	if project == "" or state.treasury < PRICE or index < 0 or index >= hamlet.PLOTS.size():
+		return
+	if index in [state.granary,state.yard,state.plot] or site_for(project) >= 0:
+		return
+	match project:
+		"Granary": state.granary = index
+		"Timber yard": state.yard = index
+		"Mill": state.plot = index
+	state.treasury -= PRICE
+	property_name = project
+	project = ""
+	refresh("Construction complete. " + effect(property_name))
 
 func save_game() -> void:
 	var file := ConfigFile.new()
@@ -236,5 +317,7 @@ func load_game() -> void:
 		return
 	state = INITIAL.duplicate()
 	state.merge(saved,true)
-	placing = false
+	project = ""
+	property_name = ""
+	if state.barn and state.barn_record == "": state.barn_record = "Paid 84c under the original barn contract."
 	refresh("Saved village restored.")
