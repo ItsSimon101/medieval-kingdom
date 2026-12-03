@@ -12,7 +12,8 @@ var positions := {}
 var owners := {}
 var fair_tower: Node3D
 var bakehouse: Node3D
-var annexes := {}
+const Homes := preload("res://homes.gd")
+var house_meshes := {}
 var last_rank := -1
 var gardens := {}
 var lane_meshes := {}
@@ -154,27 +155,22 @@ func sync(c: Dictionary) -> void:
 		gardens[i].visible=c.lots[i].built
 	for i in c.lots.size():
 		owners[i]=c.lots[i].owner
-		if c.lots[i].built: lane_meshes[Layout.lane_id(i)].show()
-		if c.lots[i].built and not homes.has(i):
+		if not c.lots[i].built:continue
+		lane_meshes[Layout.lane_id(i)].show()
+		var key:=Vector2i(Homes.design(i),Homes.stage(c,i))
+		if not house_meshes.has(key):
+			house_meshes[key]=Homes.new(key.x+91).residence(key.x,key.y)
+		if not homes.has(i):
 			var p:=City.plot(i)
-			var model=h.building(["merchant","forester","farm","merchant","forester","merchant","granary"][i%7],p)
+			var model: MeshInstance3D=h.attach(self,p,house_meshes[key])
 			model.position.y=h.landscape.level(p.x,p.z)+.035
-			model.scale=Vector3.ONE*(.79+float(i%5)*.045)
+			model.scale=Vector3.ONE*(.84+float(i%5)*.031)
 			model.rotation.y=Layout.facing(i)
 			gardens[i]=yard_for(i)
 			homes[i]=model
+		homes[i].mesh=house_meshes[key]
+		homes[i].set_meta("level",key.y)
 	bakehouse.visible=c.ward.open
-	for i in annexes: annexes[i].visible=c.ward.annexes.has(i)
-	for i in c.ward.annexes:
-		if annexes.has(i):continue
-		var p:=City.plot(i)+Basis(Vector3.UP,Layout.facing(i))*Vector3(1.12,0,-.34)
-		var wing=h.group(self,p)
-		wing.rotation.y=Layout.facing(i)
-		h.box(wing,Vector3(0,.5,0),Vector3(.92,1,1.24),"#c9ac85")
-		var roof=h.box(wing,Vector3(0,1.09,0),Vector3(1.12,.16,1.48),"#94654e")
-		roof.rotation.z=-.22
-		h.box(wing,Vector3(.16,.59,.63),Vector3(.38,.4,.04),"#685846")
-		annexes[i]=wing
 	if last_rank!=c.rank:
 		last_rank=c.rank
 		fair_tower.visible=c.rank>=2
@@ -264,7 +260,8 @@ func near_house(p: Vector3) -> bool:
 	for i in homes:
 		if not homes[i].visible: continue
 		var local: Vector3=homes[i].to_local(p)
-		if absf(local.x)<1.50 and absf(local.z)<1.20:return true
+		if absf(local.x)<1.48 and absf(local.z)<1.23:return true
+		if homes[i].get_meta("level")>0 and local.x>1.4 and local.x<1.83 and absf(local.z+.17)<.71:return true
 	for shop in shops:
 		if absf(p.x-shop.position.x)<1.48 and absf(p.z-shop.position.z)<1.18:return true
 	if fair_tower.visible and absf(p.x-fair_tower.position.x)<1.9 and absf(p.z-fair_tower.position.z)<1.5:return true

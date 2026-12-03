@@ -106,6 +106,7 @@ func building(kind: String, at: Vector3) -> Node3D:
 		var root := preload("res://assets/megakit/AlderFarmhouse.tscn").instantiate()
 		add_child(root)
 		root.position = at
+		attach(root,Vector3.ZERO,Architecture.new().create("farm_trim"))
 		return root
 	if not library.has(kind):
 		library[kind] = Architecture.new().create(kind)

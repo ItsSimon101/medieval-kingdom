@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Homes := preload("res://homes.gd")
 const Layout := preload("res://city_layout.gd")
 const JOBS := ["Grower","Baker","Woodcutter","Mason","Smith","Weaver"]
 const GOODS := ["grain","bread","timber","stone","tools","cloth"]
@@ -363,7 +364,7 @@ static func ensure_ward(c: Dictionary) -> void:
 		c.ward={"pledged":0,"open":false,"missed":0,"served":0,"total_served":0,"last_market":-1,"last_grant":-7,"annexes":{}}
 
 static func capacity(c: Dictionary,home: int) -> int:
-	return 10 if c.ward.annexes.has(home) else 7
+	return Homes.ROOM[Homes.stage(c,home)]
 
 static func occupancy(c: Dictionary) -> Dictionary:
 	var counts: Dictionary={}
@@ -387,17 +388,23 @@ static func commission_oven(s: Dictionary) -> bool:
 static func ward_dawn(c: Dictionary) -> void:
 	var counts:=occupancy(c)
 	for home in counts:
-		if counts[home]<6 or c.ward.annexes.has(home):continue
-		var owner: int=c.lots[home].owner
+		var stage:=Homes.stage(c,home)
+		if stage>=Homes.COST.size() or counts[home]<Homes.CROWD[stage]:continue
+		var lot: Dictionary=c.lots[home]
+		if c.day-lot.get("renovated",c.ward.annexes.get(home,-7))<7:continue
+		var owner: int=lot.owner
 		if owner<0 or c.people[owner].home!=home:continue
 		var p: Dictionary=c.people[owner]
-		if p.cash<90 or c.stock[2]<5 or c.stock[3]<3:continue
-		p.cash-=36
-		c.market+=36
-		c.stock[2]-=5
-		c.stock[3]-=3
-		c.ward.annexes[home]=c.day
-		log_event(c,"%s paid 36c to extend home %d for the growing family." % [p.name,home+1])
+		var price: int=Homes.COST[stage]
+		if p.cash<price+54 or c.stock[2]<Homes.TIMBER[stage] or c.stock[3]<Homes.MASONRY[stage]:continue
+		p.cash-=price
+		c.market+=price
+		c.stock[2]-=Homes.TIMBER[stage]
+		c.stock[3]-=Homes.MASONRY[stage]
+		lot.stage=stage+1
+		lot.renovated=c.day
+		if stage==0:c.ward.annexes[home]=c.day
+		log_event(c,"%s paid %dc to enlarge home %d · %s." % [p.name,price,home+1,Homes.LEVELS[stage+1]])
 	if c.ward.open or c.ward.last_market<0 or c.ward.missed==0:return
 	for id in c.living:
 		var p: Dictionary=c.people[id]

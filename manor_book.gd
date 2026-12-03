@@ -1,6 +1,7 @@
 extends ColorRect
 
 const Manor := preload("res://manor.gd")
+const Homes := preload("res://homes.gd")
 const City := preload("res://city.gd")
 var citizen := -1
 var offset := 0
@@ -149,6 +150,11 @@ func census(c: Dictionary) -> void:
 		var p: Dictionary=c.people[citizen]
 		action(content,"Back to census",select_person.bind(-1))
 		line(content,p.name,26)
+		if p.alive:
+			var stage:=Homes.stage(c,p.home)
+			line(content,"%s · %s · %d residents / %d places" % [Homes.TYPES[Homes.design(p.home)],Homes.LEVELS[stage],City.occupancy(c)[p.home],City.capacity(c,p.home)],17)
+			if stage<Homes.COST.size():
+				line(content,"Next · %s at %d residents · %dc, %d timber and %d stone" % [Homes.LEVELS[stage+1],Homes.CROWD[stage],Homes.COST[stage],Homes.TIMBER[stage],Homes.MASONRY[stage]],16)
 		var years:=City.age(c,p) if p.alive else floori((p.died-p.born)/2.0)
 		line(content,"%d years · %s · Home %d · %dc saved" % [years,("Child" if p.job<0 else City.JOBS[p.job]) if p.alive else "Deceased",p.home+1,p.cash])
 		line(content,p.decision if p.job>=0 or not c.trainees.has(citizen) else "Learning the %s trade." % City.JOBS[p.training_trade].to_lower())
@@ -202,7 +208,7 @@ func ward(s: Dictionary) -> void:
 	elif c.day-w.last_grant<7:line(content,"The next land grant opens on day %d." % (w.last_grant+8))
 	else:line(content,"No applicant currently needs an 18c grant to complete an available purchase.")
 	line(content,"Household extensions · %d" % w.annexes.size(),22)
-	line(content,"Owners who share a home with at least five others can pay for a new wing, raising room for family growth from seven to ten.")
+	line(content,"Resident owners keep 54c in savings and wait seven days between upgrades. Wings, upper floors and galleries make room for 10, 13 and 16 residents.")
 	line(content,"Exchange stores",22)
 	for j in City.JOBS.size():
 		line(content,"%s · %d in store / %d wanted · %d workers" % [City.GOODS[j].capitalize(),c.stock[j],ceili(City.target(c,j)),c.jobs[j]],16)

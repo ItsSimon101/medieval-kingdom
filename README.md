@@ -18,6 +18,20 @@ Eastbank starts with 72 people in 24 homes. Each two village days count as a yea
 
 Adults can live with relatives, start families, or buy land near home and work. A new house needs timber, stone, 30 copper and a 4-copper tax. The district has 78 plots. At 26, 36 and 52 developed plots, it gains market town, borough and city status, unlocking larger export orders. A civic hall opens at borough status. Children can inherit a deed or savings when a parent dies. These rules govern Eastbank alongside the original manor households.
 
+## Eastbank homes
+
+Twelve house designs follow their plot’s lane and keep the same style through inheritance and renovation. Check a resident’s home, occupancy and next upgrade in the census (**C**). Older saves retain existing wings.
+
+| Upgrade | Residents needed | Copper | Timber | Stone | Room for family growth |
+|---|---:|---:|---:|---:|---:|
+| Garden wing | 6 | 36 | 5 | 3 | 10 |
+| Upper storey | 7 | 64 | 8 | 5 | 13 |
+| Gallery house | 8 | 96 | 10 | 8 | 16 |
+
+Owners must live on the property, keep 54 copper in reserve and wait a week between renovations.
+
+![A thatched home on an Eastbank lane](art/eastbank-homes.jpg)
+
 ## Learning a trade
 
 Press **C** and open the **Apprentice register**. Teenagers aged 13–17 seek a workshop that fits local demand and their aptitude. Nearby mentors and parents get a small preference. Each experienced worker can teach one apprentice. On a productive shift the mentor shares one copper with the teenager. Three shifts in one trade qualify the apprentice to produce one extra unit per working day if they practise that trade as an adult. At 18 they choose their own profession. Lessons and previous mentors stay in their census records.
