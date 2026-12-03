@@ -34,7 +34,7 @@ func lane(points: Array, widths: Array) -> void:
 			tri(pos,pos+Vector3(.09,.006,.02),pos+Vector3(.03,0,.048))
 
 func tree(x: float,z: float,h: float, tone: String) -> void:
-	if x>16 and x<47 and z>-35 and z<39: return
+	if x>16 and x<52 and z>-35 and z<39: return
 	var p := grass(x,z)
 	var tilt := rng.randf_range(-.25,.25)
 	beam(p,p+Vector3(tilt,h*.74,0),h*.09,h*.09,"#715747")

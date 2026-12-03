@@ -151,6 +151,12 @@ func census(c: Dictionary) -> void:
 		action(content,"Back to census",select_person.bind(-1))
 		line(content,p.name,26)
 		if p.alive:
+			var activity:Dictionary=c.errands.people[citizen]
+			var roads=village.hamlet.east.life.roads
+			var place:String=roads.place(activity.place)
+			line(content,("Walking to " if c.errands.clock<activity.arrives else "At ")+place+" · "+activity.reason,18)
+			if activity.result!="":line(content,activity.result,16)
+			action(content,"Follow resident",locate.bind(citizen))
 			var stage:=Homes.stage(c,p.home)
 			line(content,"%s · %s · %d residents / %d places" % [Homes.TYPES[Homes.design(p.home)],Homes.LEVELS[stage],City.occupancy(c)[p.home],City.capacity(c,p.home)],17)
 			if stage<Homes.COST.size():
@@ -238,3 +244,9 @@ func guild(c: Dictionary) -> void:
 		var master: Dictionary=c.people[c.trainees[id]]
 		action(content,"%s · %s · %d shifts" % [teen.name,City.JOBS[master.job],City.shifts(teen,master.job)],open_resident.bind(id))
 		line(content,"Learning from "+master.name,16)
+
+func locate(id: int) -> void:
+	close()
+	village.hamlet.following=id
+	village.hamlet.camera.size=9
+	village.update_follow()

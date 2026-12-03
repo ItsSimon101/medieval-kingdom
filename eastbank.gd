@@ -10,6 +10,8 @@ var h
 var homes := {}
 var shops: Array[Node3D]=[]
 var figures: Array[MultiMeshInstance3D]=[]
+const Map:=preload("res://streets.gd")
+var life:=preload("res://errands.gd").new()
 var paths := {}
 var positions := {}
 var owners := {}
@@ -35,11 +37,24 @@ func setup(world) -> void:
 	for j in Layout.LANES.size():
 		var branch=preload("res://countryside.gd").new(800+j)
 		paint(branch,Layout.LANES[j],.46+float(j%3)*.07)
+		paint(branch,[Layout.LANES[j].back(),Map.rim(j)],.37)
 		lane_meshes[j]=h.attach(self,Vector3.ZERO,branch.mesh())
 		lane_meshes[j].hide()
 	# Small public greens, not a fence around every empty lot.
 	for at in [Vector3(17.5,0,-12),Vector3(17.0,0,-20),Vector3(17.3,0,22),Vector3(17.0,0,31),Vector3(17.0,0,-4),Vector3(18.3,0,14)]:
 		orchard_tree(road,at,2.4)
+	var trail:Array=[]
+	for j in Layout.LANES.size():trail.append(Map.rim(j))
+	paint(road,trail,.43)
+	for k in 5:
+		var field:=Map.rim(1)+Vector3(2.4+k*.37,0,0)
+		road.block(field.x,.025,field.z,.33,.09,3.8,"#896849")
+		for stalk in 20:
+			var base:=field+Vector3(.08*sin(stalk*4+k),0,stalk*.18-1.75)
+			road.turned(base,[Vector2(.045,.06),Vector2(.082,.36),Vector2(.037,.52)],5,"#d0ab56")
+		var stone:=Map.rim(3)+Vector3(2.7+.5*cos(k*3),0,k*.83-1.62)
+		road.turned(stone,[Vector2(.78,0),Vector2(.62,.45),Vector2(.28,.9+.48*sin(k))],7,"#938877",.93,.24)
+		orchard_tree(road,Map.rim(5)+Vector3(2.8+sin(k)*.7,0,k*1.1-2.3),2.8+.8*cos(k))
 	h.attach(self,Vector3.ZERO,road.mesh())
 	for j in City.JOBS.size():
 		var at:=City.shop(j)+Vector3(0,0,1.65)
@@ -169,43 +184,15 @@ func sync(c: Dictionary) -> void:
 		last_rank=c.rank
 		fair_tower.visible=c.rank>=2
 		fair_tower.scale=Vector3.ONE*(1.15 if c.rank==3 else .94)
-	var previous:=paths
-	paths={}
+	life.roads.streets(c)
+	paths.clear()
 	positions.clear()
 	for id in headings.keys():
 		if id>=c.people.size() or not c.people[id].alive:headings.erase(id)
 	var counts: Array=[0,0,0,0,0,0,0]
 	for id in c.living:
-		var person: Dictionary=c.people[id]
-		var j: int=person.job if person.job>=0 else 6
-		var destination: int=person.training_trade if c.trainees.has(id) else j
-		if previous.has(id) and previous[id][0]==j and previous[id][5]==person.home and previous[id][6]==destination:
-			paths[id]=previous[id]
-			paths[id][1]=counts[j]
-			counts[j]+=1
-			continue
-		var access:=Layout.access(person.home)
-		var doorstep:Vector3=access[0]
-		access[0]=doorstep+Vector3.RIGHT.rotated(Vector3.UP,Layout.facing(person.home))*(.57*sin(id*2.41))
-		var lane:=Layout.lane_id(person.home)
-		var workplace:=City.shop(destination) if destination<6 else Vector3(17.5,0,-8)
-		workplace+=Vector3(.94*sin(id*2.399),0,-.46+.76*cos(id*1.713))
-		var square:=EXCHANGE+Vector3(1.14*sin(id*2.134),0,.37+.88*cos(id*1.172))
-		var work_junction: int=Layout.SHOP_JUNCTIONS[destination] if destination<6 else 3
-		if destination==6:
-			# Children meet at smaller greens along the spine.
-			work_junction=[1,2,5,6][id%4]
-			workplace=Layout.SPINE[work_junction]+Vector3(-.89+.45*sin(id*3.13),0,3.8+.9*cos(id*2.33))
-		var work_link: Array=[workplace]
-		var return_link:=work_link.duplicate()
-		return_link.reverse()
-		var home_link:=access.duplicate()
-		home_link.reverse()
-		var market_link: Array=[Vector3(19.8,0,10.4),square]
-		var to_work:=route(access+Layout.trunk(lane,work_junction)+work_link)
-		var to_square:=route(return_link+Layout.trunk(work_junction,5)+market_link)
-		var back:=route([square,Vector3(19.8,0,10.4)]+Layout.trunk(5,lane)+home_link)
-		paths[id]=[j,counts[j],to_work,to_square,back,person.home,destination]
+		var j: int=c.people[id].job if c.people[id].job>=0 else 6
+		paths[id]=[j,counts[j],-1,null]
 		counts[j]+=1
 	for j in 7:
 		figures[j].multimesh.instance_count=counts[j]
@@ -215,9 +202,6 @@ func sync(c: Dictionary) -> void:
 		var tone:=Color.from_hsv(fposmod(id*.418,1),.11,1)
 		figures[row[0]].multimesh.set_instance_color(row[1],tone)
 
-func route(points: Array) -> Curve3D:
-	return Step.route(points,.62)
-
 func animate(c: Dictionary,t: float) -> void:
 	var dt:=fposmod(t-previous_time,24)
 	previous_time=t
@@ -226,38 +210,27 @@ func animate(c: Dictionary,t: float) -> void:
 		var j: int=row[0]
 		var years:=City.age(c,c.people[id])
 		var height:float=(1+.045*sin(id*3.77))*(1.0 if j<6 else clampf(.43+.024*years,.43,.84))
-		var habit:=fposmod(id*.61803,1)
-		var lunch:=11.9+2.0*habit
-		var return_time:=16.0+2.15*habit
-		var leg:=2
-		var start:=.45+3.5*fposmod(id*.75488,1)
-		var deadline:=11.85
-		if t>=return_time:
-			leg=4
-			start=return_time
-			deadline=23.84
-		elif t>=lunch:
-			leg=3
-			start=lunch
-			deadline=return_time-.22
-		if years<3:leg=2
-		var path:Curve3D=row[leg]
+		var action:Dictionary=c.errands.people[id]
+		if row[2]!=action.left:
+			row[2]=action.left
+			row[3]=Step.route(life.roads.points(action.nodes,id),.54)
+		var path:Curve3D=row[3]
 		var length_:=path.get_baked_length()
-		var pace:float=(8.6+1.54*sin(id*1.837))*(.84 if years>65 else 1.0)
-		var duration:=clampf(length_/pace,.26,deadline-start)
-		var distance_:=0.0 if years<3 else Step.distance_along((t-start)/duration,length_)
+		var progress:float=(t*4-action.left)/maxf(1,action.arrives-action.left)
+		var distance_:=Step.distance_along(progress,length_)
 		var p:=path.sample_baked(distance_)
-		var facing:=Step.heading(path,distance_)
+		var facing:=Step.heading(path,distance_) if length_>.01 else 0.0
 		var pose:=Step.pose(id,t,distance_,length_,height)
-		# Keep right with a personal offset. Merge back into the exact
-		# destination at the end of each trip.
-		var offset:float=.135+.105*sin(id*2.9+distance_*.47)
+		var offset:float=.16+.09*sin(id*2.9+distance_*.47)
 		p+=Vector3(-cos(facing),0,sin(facing))*offset*pose.g
 		if distance_>=length_:
-			var idle:float=[0.0,PI,Layout.facing(row[5])+PI][leg-2]
-			facing=lerp_angle(facing,idle+.48*sin(id*4.91),smoothstep(0,.25,t-start-duration))
-		elif distance_==0 and leg==2:
-			facing=lerp_angle(Layout.facing(row[5])+PI+.48*sin(id*4.91),facing,smoothstep(start-.24,start,t))
+			var idle:=0.0
+			if action.place<Map.SHOP:idle=Layout.facing(action.place)+PI
+			elif action.place==Map.EXCHANGE:idle=PI
+			elif action.place>=Map.FIELD:idle=PI*.5
+			facing=lerp_angle(facing,idle+.48*sin(id*4.91),smoothstep(0,.28,t-action.arrives*.25))
+			if action.place<Map.SHOP and action.task=="home":
+				p=p.lerp(Layout.plot(action.place),smoothstep(.08,.34,t-action.arrives*.25))
 		var angle:=rotate_toward(headings.get(id,facing),facing,dt*28.0)
 		headings[id]=angle
 		p.y=h.landscape.level(p.x,p.z)+.10

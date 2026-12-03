@@ -137,69 +137,66 @@ static func choose(c: Dictionary,p: Dictionary,force: bool) -> void:
 		if shifts(p,best)>=TRAINING_SHIFTS: p.decision+=" Completed apprenticeship in this trade."
 		if old>=0 or not force: log_event(c,p.name+" · "+p.decision)
 
-static func work(c: Dictionary) -> void:
-	var active: Array=c.living
-	# Rotate first access to market orders and raw materials.
-	for i in active.size():
-		var p: Dictionary=c.people[active[(i+c.day*7)%active.size()]]
-		var j: int=p.job
-		p.last_pay=0
-		if j<0: continue
-		var daily_limit: int=YIELD[j]+(1 if shifts(p,j)>=TRAINING_SHIFTS else 0)
-		var qty:=mini(daily_limit,maxi(0,ceili(target(c,j)*1.5)-int(c.stock[j])))
-		qty=mini(qty,floori(float(c.market)/PRICE[j]))
-		if j==1: qty=mini(qty,int(c.stock[0])*2)
-		if j==4: qty=mini(qty,int(c.stock[2])*2)
-		if qty<=0: continue
-		if j==1: c.stock[0]-=ceili(qty*.5)
-		if j==4: c.stock[2]-=ceili(qty*.5)
-		c.stock[j]+=qty
-		p.last_pay=qty*PRICE[j]
-		p.cash+=p.last_pay
-		c.market-=p.last_pay
-
-	for id in c.trainees:
-		var master: Dictionary=c.people[c.trainees[id]]
-		if master.last_pay<=0:continue
-		var teen: Dictionary=c.people[id]
-		var j: int=master.job
+static func finish_shift(c: Dictionary,p: Dictionary,apprentice: int) -> int:
+	var j: int=p.job
+	var daily_limit: int=YIELD[j]+(1 if shifts(p,j)>=TRAINING_SHIFTS else 0)
+	var qty:=mini(daily_limit,maxi(0,ceili(target(c,j)*1.5)-int(c.stock[j])))
+	qty=mini(qty,floori(float(c.market)/PRICE[j]))
+	if j==1: qty=mini(qty,int(c.stock[0])*2)
+	if j==4: qty=mini(qty,int(c.stock[2])*2)
+	if qty<=0:return 0
+	if j==1: c.stock[0]-=ceili(qty*.5)
+	if j==4: c.stock[2]-=ceili(qty*.5)
+	c.stock[j]+=qty
+	p.last_pay=qty*PRICE[j]
+	p.cash+=p.last_pay
+	c.market-=p.last_pay
+	if apprentice>=0:
+		var teen: Dictionary=c.people[apprentice]
 		if not teen.has("lessons"):teen.lessons={}
 		teen.lessons[j]=shifts(teen,j)+1
-		master.last_pay-=1
-		master.cash-=1
+		p.last_pay-=1
+		p.cash-=1
 		teen.last_pay=1
 		teen.cash+=1
 		if shifts(teen,j)==TRAINING_SHIFTS:
-			log_event(c,"%s completed three workshop shifts with %s in the %s trade." % [teen.name,master.name,JOBS[j].to_lower()])
+			log_event(c,"%s completed three workshop shifts with %s in the %s trade." % [teen.name,p.name,JOBS[j].to_lower()])
+
+	return qty
+
+static func buy_supper(c: Dictionary,id: int) -> void:
+	if c.errands.fed.has(id):return
+	c.errands.fed[id]=true
+	var person: Dictionary=c.people[id]
+	var payer:=person
+	if person.job<0:
+		var owner: int=c.lots[person.home].owner
+		if owner>=0: payer=c.people[owner]
+		for parent in person.parents:
+			var guardian: Dictionary=c.people[parent]
+			if guardian.alive and guardian.home==person.home and guardian.cash>payer.cash: payer=guardian
+	for j in [1,4,5]:
+		if j!=1 and (c.day+id)%(5 if j==4 else 4)!=0: continue
+		# Bread and tools carry the cost of the grain and timber bought by the exchange.
+		var retail: int=PRICE[j]+(1 if j in [1,4] else 0)
+		if payer.cash>=retail and c.stock[j]>0:
+			payer.cash-=retail
+			c.market+=retail
+			c.stock[j]-=1
+		elif j==1:
+			if c.ward.open and c.stock[0]>=1:
+				c.stock[0]-=1
+				c.errands.served+=1
+				c.ward.total_served+=1
+			else:
+				c.errands.missed+=1
 
 static func market_close(s: Dictionary) -> void:
 	var c: Dictionary=s.city
-	c.ward.missed=0
-	c.ward.served=0
-	for id in c.living:
-		var person: Dictionary=c.people[id]
-		var payer:=person
-		if person.job<0:
-			var owner: int=c.lots[person.home].owner
-			if owner>=0: payer=c.people[owner]
-			for parent in person.parents:
-				var guardian: Dictionary=c.people[parent]
-				if guardian.alive and guardian.home==person.home and guardian.cash>payer.cash: payer=guardian
-		for j in [1,4,5]:
-			if j!=1 and (c.day+id)%(5 if j==4 else 4)!=0: continue
-			# Bread and tools carry the cost of the grain and timber bought by the exchange.
-			var retail: int=PRICE[j]+(1 if j in [1,4] else 0)
-			if payer.cash>=retail and c.stock[j]>0:
-				payer.cash-=retail
-				c.market+=retail
-				c.stock[j]-=1
-			elif j==1:
-				if c.ward.open and c.stock[0]>=1:
-					c.stock[0]-=1
-					c.ward.served+=1
-					c.ward.total_served+=1
-				else:
-					c.ward.missed+=1
+	# A delivery covers minors living alone or households that moved mid-trip.
+	for id in c.living: buy_supper(c,id)
+	c.ward.missed=c.errands.missed
+	c.ward.served=c.errands.served
 	c.ward.last_market=c.day
 	c.exports=0
 	for j in JOBS.size():

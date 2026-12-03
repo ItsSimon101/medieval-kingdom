@@ -20,6 +20,12 @@ Adults can live with relatives, start families, or buy land near home and work. 
 
 [Watch residents walking through Eastbank in Godot](art/lane-walk.mp4)
 
+## Following a resident
+
+Press **C**, choose a resident and select **Follow resident**. Their current destination and reason appear below the map. Escape or middle-drag releases the camera.
+
+Eastbank workers check outstanding orders and their family commitments. They compare travel costs for available sites, accounting for apprentices and shopping. Growers, woodcutters and masons can work on the outer trail. Weavers can use an extended home. Production and wages settle after a shift on site. One adult per home visits the exchange, with deliveries at closing for anyone missed. Residents can visit relatives, spend time on the greens or tend young children. Routes account for trips already on the streets when each journey starts. Decisions, orders and journeys in progress persist in saves.
+
 ## Eastbank homes
 
 Twelve house designs follow their plot’s lane and keep the same style through inheritance and renovation. Check a resident’s home, occupancy and next upgrade in the census (**C**). Older saves retain existing wings.

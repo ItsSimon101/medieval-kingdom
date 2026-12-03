@@ -1,6 +1,8 @@
 extends Node3D
 
 var east := preload("res://eastbank.gd").new()
+var following:=-1
+var pointer:=Label3D.new()
 signal citizen_clicked(id: int)
 signal deed_clicked
 const Manor := preload("res://manor.gd")
@@ -211,6 +213,14 @@ func _ready() -> void:
 	evening.install(self,env,sun,fabric)
 	add_child(east)
 	east.setup(self)
+	pointer.text="▼"
+	pointer.modulate=Color("#ffdd81")
+	pointer.font_size=44
+	pointer.pixel_size=.006
+	pointer.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	pointer.no_depth_test=true
+	pointer.hide()
+	add_child(pointer)
 	aim()
 
 func aim() -> void:
@@ -246,12 +256,17 @@ func update_estates(s: Dictionary) -> void:
 	elders[0].visible="hugh" not in s.manor.dead
 	elders[1].visible="lysa" not in s.manor.dead
 
+func stop_following() -> void:
+	following=-1
+	pointer.hide()
+
 func handle(event: InputEvent) -> void:
 	if wander.active: return
 	if event is InputEventMouseMotion:
 		if event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			yaw -= event.relative.x*.012
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+			stop_following()
 			var offset: Vector3 = camera.global_basis.x*event.relative.x + Vector3(sin(yaw),0,cos(yaw))*event.relative.y
 			focus -= offset*camera.size/450
 			focus = focus.clamp(Vector3(-14,0,-35),Vector3(47,0,39))

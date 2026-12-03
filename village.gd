@@ -89,6 +89,7 @@ func button(words: String, x: int, y: int, width: int, action: Callable) -> Butt
 func _ready() -> void:
 	Manor.ensure(state)
 	City.ensure(state)
+	hamlet.east.life.restore(state)
 	census_day = -1
 	heading.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
 	paper(Vector2(15,100),Vector2(874,543),Color("#a69573"))
@@ -152,6 +153,7 @@ func _ready() -> void:
 	toggle_view()
 
 func toggle_view() -> void:
+	hamlet.stop_following()
 	var entering := not hamlet.wander.active
 	for child in get_children():
 		if child is CanvasItem and child != frame and child != guide and child != book:
@@ -188,7 +190,11 @@ func _input(event: InputEvent) -> void:
 				book.close()
 				get_viewport().set_input_as_handled()
 			return
-		if event.keycode == KEY_B:
+		if event.keycode == KEY_ESCAPE and hamlet.following>=0:
+			hamlet.stop_following()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_B:
+			hamlet.stop_following()
 			if hamlet.wander.active:
 				hamlet.wander.position = Vector3(17.2,0,1.3)
 				hamlet.wander.heading = -1.35
@@ -299,6 +305,26 @@ func cycle_speed() -> void:
 	state.speed = 1 if state.speed == 4 else state.speed * 2
 	refresh()
 
+var follow_notice:=""
+func update_follow() -> void:
+	var id:=hamlet.following
+	if id<0:
+		if follow_notice!="" and notice.text==follow_notice:notice.text=""
+		follow_notice=""
+		return
+	if not state.city.people[id].alive:
+		hamlet.stop_following()
+		notice.text=state.city.people[id].name+" has died."
+		return
+	var a:Dictionary=state.city.errands.people[id]
+	var place:=hamlet.east.life.roads.place(a.place)
+	follow_notice="%s    ·    %s %s    ·    %s    ·    Esc to stop" % [state.city.people[id].name,"Walking to" if state.city.errands.clock<a.arrives else "At",place,a.reason]
+	notice.text=follow_notice
+	hamlet.focus=hamlet.east.positions[id]
+	hamlet.pointer.position=hamlet.focus+Vector3.UP*1.62
+	hamlet.pointer.show()
+	hamlet.aim()
+
 func _process(delta: float) -> void:
 	hamlet.wander.tick(hamlet,delta)
 	if hamlet.wander.active:
@@ -306,6 +332,7 @@ func _process(delta: float) -> void:
 		guide.visible = guide_left>0
 	if not state.paused and not book.visible:
 		tick(delta * state.speed * (.12 if hamlet.wander.active else 1.0))
+	update_follow()
 
 func tick(seconds: float) -> void:
 	var before: float = state.time
@@ -315,6 +342,7 @@ func tick(seconds: float) -> void:
 		state.day += 1
 		Manor.dawn(state)
 		City.dawn(state)
+		hamlet.east.life.begin(state.city)
 		after -= 24
 		before = 0
 	process_interval(before,after)
@@ -332,8 +360,7 @@ func show_workers() -> void:
 	hamlet.show_routines(state.time,state.cargo,state.wood,state.stock_grain,state.stock_wood,state.granary if state.storing else -1,state.yard if state.yard_trip else -1)
 
 func process_interval(before: float, after: float) -> void:
-	if before < 12 and after >= 12: City.work(state.city)
-	if before < 20 and after >= 20: City.market_close(state)
+	hamlet.east.life.advance(state.city,after)
 	if before < 4 and after >= 4:
 		Manor.harvest(state)
 		if state.commission:
@@ -387,6 +414,7 @@ func process_interval(before: float, after: float) -> void:
 		if commission_now: state.moss_last = "Sold 6 timber to the Alders for 12c. Merchant sales: %dc." % payment
 		state.wood = 0
 	if before < 20 and after >= 20:
+		City.market_close(state)
 		Manor.sell(state)
 		var fee := ceili((state.stock_grain + state.stock_wood)/10.0)
 		state.reed += fee
@@ -464,8 +492,10 @@ func load_game() -> void:
 		return
 	state = INITIAL.duplicate()
 	state.merge(saved,true)
+	hamlet.stop_following()
 	Manor.ensure(state)
 	City.ensure(state)
+	hamlet.east.life.restore(state)
 	census_day = -1
 	project = ""
 	property_name = ""
