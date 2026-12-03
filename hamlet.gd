@@ -36,7 +36,9 @@ var sites: Array[Node3D] = []
 var marker: MeshInstance3D
 var farmer: Node3D
 var sack: MeshInstance3D
-var legs: Array[Node3D] = []
+const Step := preload("res://pedestrian.gd")
+var strides: Array[MultiMesh]=[]
+var last_walk:=-1.0
 const GROVE := Vector3(8,0,-6)
 const STALL := MARKET + Vector3(0.9,0,0.65)
 var workers: Array[Node3D] = []
@@ -184,12 +186,12 @@ func _ready() -> void:
 	for i in 3:
 		var person := group(self,Vector3.ZERO)
 		workers.append(person)
-		attach(person,Vector3.ZERO,Villagers.new().create(i))
-		for x in [-.11,.11]:
-			var leg := group(person,Vector3(x,.41,0))
-			box(leg,Vector3(0,-.17,0),Vector3(.12,.33,.13),"#6a584a")
-			box(leg,Vector3(0,-.37,.028),Vector3(.14,.115,.22),"#604a37")
-			legs.append(leg)
+		var body:=Villagers.new().walkers(i)
+		body.multimesh.instance_count=1
+		body.multimesh.set_instance_color(0,Color.WHITE)
+		body.multimesh.set_instance_transform(0,Transform3D.IDENTITY)
+		strides.append(body.multimesh)
+		person.add_child(body)
 	farmer = workers[0]
 	sack = cone(farmer,Vector3(.25,.68,.1),.23,.14,.42,"#d4ad6d")
 	logs_carried = group(workers[2], Vector3(.24,.62,0))
@@ -364,31 +366,30 @@ func walk_path(a: Vector3,b: Vector3) -> Curve3D:
 					clear = false
 					break
 			if clear: graph.connect_points(i,j)
-	var path := Curve3D.new()
-	for pt in graph.get_point_path(0,1): path.add_point(Vector3(pt.x,0,pt.y))
-	if path.point_count<2:
-		path.clear_points()
-		path.add_point(a)
-		path.add_point(b)
+	var corners: Array=[]
+	for pt in graph.get_point_path(0,1): corners.append(Vector3(pt.x,0,pt.y))
+	if corners.size()<2: corners=[a,b]
+	var path:=Step.route(corners,.18)
 	route_cache[key] = path
 	return path
 
 func walk(i: int, a: Vector3, b: Vector3, progress: float, t: float) -> void:
 	var actor := workers[i]
 	var path := walk_path(a,b)
-	var distance := clampf(progress,0,1)*path.get_baked_length()
-	actor.position = path.sample_baked(distance)
-	actor.position.y = maxf(0,landscape.level(actor.position.x,actor.position.z))
-	var step := 0.0
-	if a != b and progress > 0 and progress < 1:
-		var ahead := path.sample_baked(minf(distance+.04,path.get_baked_length()))
-		actor.rotation.y = atan2(ahead.x-actor.position.x,ahead.z-actor.position.z)
-		step = sin(t*9.0)
-		actor.position.y += absf(step)*.045
-	legs[i*2].rotation.x = step*.45
-	legs[i*2+1].rotation.x = -step*.45
+	var length_:=path.get_baked_length()
+	# A short delivery occupies part of the allotted interval, leaving
+	# time at each end for loading and unloading.
+	var distance_:=Step.distance_along((progress-.5)*2.25+.5,length_)
+	actor.position=path.sample_baked(distance_)
+	actor.position.y=maxf(.03,landscape.level(actor.position.x,actor.position.z)+.10)
+	var heading:=Step.heading(path,distance_)
+	actor.rotation.y=rotate_toward(actor.rotation.y,heading,fposmod(t-last_walk,24)*28.0)
+	var carrying:=(i==0 and sack.visible) or (i==2 and logs_carried.visible)
+	strides[i].set_instance_custom_data(0,Step.pose(i,t,distance_,length_,1.0,carrying))
 
 func show_routines(t: float, cargo: int, wood: int, market_grain: int, market_wood: int, store_site: int, yard_site: int) -> void:
+	sack.visible = cargo > 0
+	logs_carried.visible = wood > 0
 	var landing := Vector3(8.7,0,3.8)
 	if yard_site >= 0: landing = PLOTS[yard_site] + Vector3(0,0,1.2)
 	var destination: Vector3 = MARKET if store_site < 0 else PLOTS[store_site]+Vector3(0,0,1.1)
@@ -414,8 +415,7 @@ func show_routines(t: float, cargo: int, wood: int, market_grain: int, market_wo
 		walk(2,MARKET+Vector3(.4,0,.5),landing,(t-16)/4,t)
 	else:
 		walk(2,landing,GROVE,(t-20)/4,t)
-	sack.visible = cargo > 0
-	logs_carried.visible = wood > 0
+	last_walk=t
 	grain_stack.visible = market_grain > 0
 	timber_stack.visible = market_wood > 0
 	for rotor in windmill: rotor.rotation.z = t*TAU/8

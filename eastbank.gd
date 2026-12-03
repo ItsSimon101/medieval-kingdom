@@ -1,6 +1,9 @@
 extends Node3D
 const City := preload("res://city.gd")
 const Layout := preload("res://city_layout.gd")
+const Step := preload("res://pedestrian.gd")
+var previous_time:=-1.0
+var headings:={}
 const People := preload("res://villagers.gd")
 const EXCHANGE := Vector3(17.6,0,10)
 var h
@@ -64,16 +67,7 @@ func setup(world) -> void:
 	h.box(oven,Vector3(0,.34,.52),Vector3(.42,.36,.10),"#44362f")
 	bakehouse.hide()
 	for i in 7:
-		var art=People.new()
-		art.create(i%3)
-		for side in [-1,1]:
-			art.block(side*.11,.23,0,.13,.40,.14,"#554939")
-			art.block(side*.11,.066,.044,.14,.12,.23,"#5e4937")
-		var mm:=MultiMesh.new()
-		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=art.mesh()
-		var batch:=MultiMeshInstance3D.new()
-		batch.multimesh=mm
+		var batch:=People.new().walkers(2 if i==6 else i%3)
 		add_child(batch)
 		figures.append(batch)
 
@@ -178,6 +172,8 @@ func sync(c: Dictionary) -> void:
 	var previous:=paths
 	paths={}
 	positions.clear()
+	for id in headings.keys():
+		if id>=c.people.size() or not c.people[id].alive:headings.erase(id)
 	var counts: Array=[0,0,0,0,0,0,0]
 	for id in c.living:
 		var person: Dictionary=c.people[id]
@@ -189,12 +185,18 @@ func sync(c: Dictionary) -> void:
 			counts[j]+=1
 			continue
 		var access:=Layout.access(person.home)
+		var doorstep:Vector3=access[0]
+		access[0]=doorstep+Vector3.RIGHT.rotated(Vector3.UP,Layout.facing(person.home))*(.57*sin(id*2.41))
 		var lane:=Layout.lane_id(person.home)
 		var workplace:=City.shop(destination) if destination<6 else Vector3(17.5,0,-8)
-		workplace+=Vector3((id%5-2)*.24,0,(floori(id/5.0)%3-1)*.24)
-		var square:=EXCHANGE+Vector3((id%9-4)*.26,0,(floori(id/9.0)%5-2)*.21)
+		workplace+=Vector3(.94*sin(id*2.399),0,-.46+.76*cos(id*1.713))
+		var square:=EXCHANGE+Vector3(1.14*sin(id*2.134),0,.37+.88*cos(id*1.172))
 		var work_junction: int=Layout.SHOP_JUNCTIONS[destination] if destination<6 else 3
-		var work_link: Array=[City.shop(destination),workplace] if destination<6 else [City.shop(2),workplace]
+		if destination==6:
+			# Children meet at smaller greens along the spine.
+			work_junction=[1,2,5,6][id%4]
+			workplace=Layout.SPINE[work_junction]+Vector3(-.89+.45*sin(id*3.13),0,3.8+.9*cos(id*2.33))
+		var work_link: Array=[workplace]
 		var return_link:=work_link.duplicate()
 		return_link.reverse()
 		var home_link:=access.duplicate()
@@ -207,35 +209,62 @@ func sync(c: Dictionary) -> void:
 		counts[j]+=1
 	for j in 7:
 		figures[j].multimesh.instance_count=counts[j]
+		# Explicit colour data also preserves vertex paint on the Compatibility renderer.
+	for id in c.living:
+		var row: Array=paths[id]
+		var tone:=Color.from_hsv(fposmod(id*.418,1),.11,1)
+		figures[row[0]].multimesh.set_instance_color(row[1],tone)
 
 func route(points: Array) -> Curve3D:
-	var result:=Curve3D.new()
-	for p in points:
-		if result.point_count==0 or result.get_point_position(result.point_count-1).distance_to(p)>.01: result.add_point(p)
-	return result
+	return Step.route(points,.62)
 
 func animate(c: Dictionary,t: float) -> void:
+	var dt:=fposmod(t-previous_time,24)
+	previous_time=t
 	for id in c.living:
 		var row: Array=paths[id]
 		var j: int=row[0]
-		var offset:=float(id%11)*.13
-		var path: Curve3D=row[2]
-		var progress:=clampf((t-.8-offset)/5.7,0,1)
-		if t>=12+offset:
-			path=row[3]
-			progress=clampf((t-12-offset)/3.7,0,1)
-		if t>=17+offset:
-			path=row[4]
-			progress=clampf((t-17-offset)/4.3,0,1)
-		var distance:=path.get_baked_length()*progress
-		var p:=path.sample_baked(distance)
-		var dir:=path.sample_baked(minf(distance+.04,path.get_baked_length()))-path.sample_baked(maxf(distance-.04,0))
-		var scale_factor:=1.0 if j<6 else clampf(.43+.024*City.age(c,c.people[id]),.43,.84)
-		var angle:float=atan2(dir.x,dir.z) if dir.length_squared()>.00001 else id*.68
-		p.y=h.landscape.level(p.x,p.z)+.06
-		if progress>0 and progress<1: p.y+=absf(sin(t*6+id))*.034
-		var basis:=Basis(Vector3.UP,angle).scaled(Vector3.ONE*scale_factor)
-		figures[j].multimesh.set_instance_transform(row[1],Transform3D(basis,p))
+		var years:=City.age(c,c.people[id])
+		var height:float=(1+.045*sin(id*3.77))*(1.0 if j<6 else clampf(.43+.024*years,.43,.84))
+		var habit:=fposmod(id*.61803,1)
+		var lunch:=11.9+2.0*habit
+		var return_time:=16.0+2.15*habit
+		var leg:=2
+		var start:=.45+3.5*fposmod(id*.75488,1)
+		var deadline:=11.85
+		if t>=return_time:
+			leg=4
+			start=return_time
+			deadline=23.84
+		elif t>=lunch:
+			leg=3
+			start=lunch
+			deadline=return_time-.22
+		if years<3:leg=2
+		var path:Curve3D=row[leg]
+		var length_:=path.get_baked_length()
+		var pace:float=(8.6+1.54*sin(id*1.837))*(.84 if years>65 else 1.0)
+		var duration:=clampf(length_/pace,.26,deadline-start)
+		var distance_:=0.0 if years<3 else Step.distance_along((t-start)/duration,length_)
+		var p:=path.sample_baked(distance_)
+		var facing:=Step.heading(path,distance_)
+		var pose:=Step.pose(id,t,distance_,length_,height)
+		# Keep right with a personal offset. Merge back into the exact
+		# destination at the end of each trip.
+		var offset:float=.135+.105*sin(id*2.9+distance_*.47)
+		p+=Vector3(-cos(facing),0,sin(facing))*offset*pose.g
+		if distance_>=length_:
+			var idle:float=[0.0,PI,Layout.facing(row[5])+PI][leg-2]
+			facing=lerp_angle(facing,idle+.48*sin(id*4.91),smoothstep(0,.25,t-start-duration))
+		elif distance_==0 and leg==2:
+			facing=lerp_angle(Layout.facing(row[5])+PI+.48*sin(id*4.91),facing,smoothstep(start-.24,start,t))
+		var angle:=rotate_toward(headings.get(id,facing),facing,dt*28.0)
+		headings[id]=angle
+		p.y=h.landscape.level(p.x,p.z)+.10
+		var basis:=Basis(Vector3.UP,angle).scaled(Vector3.ONE*height)
+		var batch:=figures[j].multimesh
+		batch.set_instance_transform(row[1],Transform3D(basis,p))
+		batch.set_instance_custom_data(row[1],pose)
 		positions[id]=p
 
 func pick(origin: Vector3,ray: Vector3,nearer: float) -> int:

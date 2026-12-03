@@ -18,6 +18,8 @@ Eastbank starts with 72 people in 24 homes. Each two village days count as a yea
 
 Adults can live with relatives, start families, or buy land near home and work. A new house needs timber, stone, 30 copper and a 4-copper tax. The district has 78 plots. At 26, 36 and 52 developed plots, it gains market town, borough and city status, unlocking larger export orders. A civic hall opens at borough status. Children can inherit a deed or savings when a parent dies. These rules govern Eastbank alongside the original manor households.
 
+[Watch residents walking through Eastbank in Godot](art/lane-walk.mp4)
+
 ## Eastbank homes
 
 Twelve house designs follow their plot’s lane and keep the same style through inheritance and renovation. Check a resident’s home, occupancy and next upgrade in the census (**C**). Older saves retain existing wings.
